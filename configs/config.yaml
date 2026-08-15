@@ -9,13 +9,16 @@ proxy:
   default_provider: openai
   upstream_timeout: 60s
   require_auth: true
+  max_request_bytes: 4194304
 
 manager:
   enabled: true
   host: "0.0.0.0"
   port: 8090
-  admin_token: "dev-admin-token"
-  jwt_secret: "dev-jwt-secret-change-me"
+  # Secrets MUST be supplied via environment (MH_MANAGER_ADMIN_TOKEN / MH_MANAGER_JWT_SECRET).
+  # They are intentionally absent here so the process fails fast if not provided.
+  allowed_origins:
+    - "http://localhost:8090"
   web_enabled: true
   web_dist_dir: "internal/web/dist"
 
@@ -24,10 +27,6 @@ redis:
   addr: "localhost:6379"
   password: ""
   db: 0
-
-postgres:
-  enabled: false
-  dsn: "postgres://harness:harness@localhost:5432/harness?sslmode=disable"
 
 providers:
   openai:

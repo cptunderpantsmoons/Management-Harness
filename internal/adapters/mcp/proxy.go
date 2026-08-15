@@ -13,6 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/laiw/management-harness/internal/core/deps"
+	"github.com/laiw/management-harness/internal/core/models"
 )
 
 // JSON-RPC envelope types (minimal subset).
@@ -138,11 +139,27 @@ func (p *MCPProxy) handleToolsCall(ctx context.Context, req *jsonRPCRequest) (in
 	}
 
 	model, _ := params.Arguments["model"].(string)
-	rawMessages, _ := params.Arguments["messages"].([]interface{})
-	messages := make([]map[string]interface{}, 0, len(rawMessages))
-	for _, m := range rawMessages {
-		if mm, ok := m.(map[string]interface{}); ok {
-			messages = append(messages, mm)
+	messages := buildMessages(params.Arguments["messages"])
+	if len(messages) == 0 {
+		return nil, &jsonRPCError{Code: -32602, Message: "messages are required"}
+	}
+	chatReq := &models.ChatRequest{Model: model, Messages: messages}
+
+	// Governance: run the same guardian + budget pipeline as the HTTP proxy so
+	// MCP tool calls are not an ungoverned bypass.
+	if p.cfg.Config.Guardian.Enabled {
+		res, err := p.cfg.Guardian.ScanRequest(ctx, chatReq)
+		if err != nil {
+			return nil, &jsonRPCError{Code: -32603, Message: "guardian error"}
+		}
+		for _, t := range res.Threats {
+			if (t.Type == models.ThreatPromptInjection && p.cfg.Config.Guardian.BlockInjection) ||
+				(t.Type == models.ThreatJailbreak && p.cfg.Config.Guardian.BlockJailbreak) {
+				return nil, &jsonRPCError{Code: -32603, Message: "request blocked by security policy"}
+			}
+		}
+		if res.RedactedMessages != nil {
+			chatReq.Messages = res.RedactedMessages
 		}
 	}
 
@@ -152,20 +169,82 @@ func (p *MCPProxy) handleToolsCall(ctx context.Context, req *jsonRPCRequest) (in
 		return nil, &jsonRPCError{Code: -32603, Message: fmt.Sprintf("provider %q unavailable", providerName)}
 	}
 
-	chatReq := buildChatRequest(model, messages)
+	identity := &models.Identity{UserID: "mcp", Roles: []string{"system"}}
+	if p.cfg.Config.Proxy.RequireAuth {
+		cost, _ := provider.EstimateCost(ctx, chatReq)
+		if err := p.cfg.Budget.Check(ctx, identity, cost); err != nil {
+			p.audit(ctx, "mcp.request", "budget_exceeded")
+			return nil, &jsonRPCError{Code: -32000, Message: "budget limit exceeded"}
+		}
+		resp, err := provider.ChatCompletion(ctx, chatReq)
+		if err != nil {
+			p.audit(ctx, "mcp.request", "failure")
+			return nil, &jsonRPCError{Code: -32603, Message: err.Error()}
+		}
+		_ = p.cfg.Budget.RecordUsage(ctx, identity, cost, resp.Usage.TotalTokens)
+		text := redactResponse(p, ctx, resp)
+		p.audit(ctx, "mcp.request", "success")
+		return p.result(text), nil
+	}
+
 	resp, err := provider.ChatCompletion(ctx, chatReq)
 	if err != nil {
+		p.audit(ctx, "mcp.request", "failure")
 		return nil, &jsonRPCError{Code: -32603, Message: err.Error()}
 	}
-	text := ""
-	if len(resp.Choices) > 0 {
-		text = resp.Choices[0].Message.Content
-	}
+	text := redactResponse(p, ctx, resp)
+	p.audit(ctx, "mcp.request", "success")
+	return p.result(text), nil
+}
+
+func (p *MCPProxy) result(text string) map[string]interface{} {
 	return map[string]interface{}{
 		"content": []map[string]interface{}{
 			{"type": "text", "text": text},
 		},
 		"isError":     false,
 		"_request_id": uuid.NewString(),
-	}, nil
+	}
+}
+
+func (p *MCPProxy) audit(ctx context.Context, action, outcome string) {
+	if p.cfg.Audit == nil {
+		return
+	}
+	_ = p.cfg.Audit.Log(ctx, &models.AuditEvent{
+		UserID:   "mcp",
+		Action:   action,
+		Resource: "mcp.tools/call",
+		Outcome:  outcome,
+	})
+}
+
+// redactResponse applies the guardian output sanitizer (PII redaction) when enabled.
+func redactResponse(p *MCPProxy, ctx context.Context, resp *models.ChatResponse) string {
+	text := ""
+	if len(resp.Choices) > 0 {
+		text = resp.Choices[0].Message.Content
+	}
+	if p.cfg.Config.Guardian.Enabled && p.cfg.Config.Guardian.RedactPII {
+		if sanitized, err := p.cfg.Guardian.ScanResponse(ctx, text); err == nil {
+			text = sanitized.RedactedResponse
+		}
+	}
+	return text
+}
+
+// buildMessages converts raw JSON-RPC arguments into typed chat messages.
+func buildMessages(raw interface{}) []models.Message {
+	rawMessages, _ := raw.([]interface{})
+	messages := make([]models.Message, 0, len(rawMessages))
+	for _, m := range rawMessages {
+		mm, ok := m.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		role, _ := mm["role"].(string)
+		content, _ := mm["content"].(string)
+		messages = append(messages, models.Message{Role: role, Content: content})
+	}
+	return messages
 }

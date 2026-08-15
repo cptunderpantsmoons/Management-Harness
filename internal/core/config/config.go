@@ -15,7 +15,6 @@ type Config struct {
 	Proxy     ProxyConfig               `mapstructure:"proxy"`
 	Manager   ManagerConfig             `mapstructure:"manager"`
 	Redis     RedisConfig               `mapstructure:"redis"`
-	Postgres  PostgresConfig            `mapstructure:"postgres"`
 	Providers map[string]ProviderConfig `mapstructure:"providers"`
 	Guardian  GuardianConfig            `mapstructure:"guardian"`
 	Metrics   MetricsConfig             `mapstructure:"metrics"`
@@ -28,6 +27,10 @@ type ServerConfig struct {
 	Port         int           `mapstructure:"port"`
 	ReadTimeout  time.Duration `mapstructure:"read_timeout"`
 	WriteTimeout time.Duration `mapstructure:"write_timeout"`
+	IdleTimeout  time.Duration `mapstructure:"idle_timeout"`
+	TLSEnabled   bool          `mapstructure:"tls_enabled"`
+	TLSCert      string        `mapstructure:"tls_cert"`
+	TLSKey       string        `mapstructure:"tls_key"`
 }
 
 // ProxyConfig holds proxy-specific settings.
@@ -36,17 +39,19 @@ type ProxyConfig struct {
 	DefaultProvider string        `mapstructure:"default_provider"`
 	UpstreamTimeout time.Duration `mapstructure:"upstream_timeout"`
 	RequireAuth     bool          `mapstructure:"require_auth"`
+	MaxRequestBytes int           `mapstructure:"max_request_bytes"`
 }
 
 // ManagerConfig holds management API settings.
 type ManagerConfig struct {
-	Enabled    bool   `mapstructure:"enabled"`
-	Host       string `mapstructure:"host"`
-	Port       int    `mapstructure:"port"`
-	AdminToken string `mapstructure:"admin_token"`
-	JWTSecret  string `mapstructure:"jwt_secret"`
-	WebEnabled bool   `mapstructure:"web_enabled"`
-	WebDistDir string `mapstructure:"web_dist_dir"`
+	Enabled        bool     `mapstructure:"enabled"`
+	Host           string   `mapstructure:"host"`
+	Port           int      `mapstructure:"port"`
+	AdminToken     string   `mapstructure:"admin_token"`
+	JWTSecret      string   `mapstructure:"jwt_secret"`
+	AllowedOrigins []string `mapstructure:"allowed_origins"`
+	WebEnabled     bool     `mapstructure:"web_enabled"`
+	WebDistDir     string   `mapstructure:"web_dist_dir"`
 }
 
 // RedisConfig holds Redis connection settings.
@@ -55,12 +60,6 @@ type RedisConfig struct {
 	Addr     string `mapstructure:"addr"`
 	Password string `mapstructure:"password"`
 	DB       int    `mapstructure:"db"`
-}
-
-// PostgresConfig holds PostgreSQL connection settings.
-type PostgresConfig struct {
-	Enabled bool   `mapstructure:"enabled"`
-	DSN     string `mapstructure:"dsn"`
 }
 
 // ProviderConfig holds settings for a single upstream provider.
@@ -110,6 +109,13 @@ func Load(configFile string) *Config {
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
 
+	// AutomaticEnv only resolves keys that are known (have a default or are
+	// explicitly bound). Bind the secret keys so they can be supplied via the
+	// environment (MH_MANAGER_ADMIN_TOKEN / MH_MANAGER_JWT_SECRET) as required
+	// by the security remediation.
+	_ = v.BindEnv("manager.admin_token")
+	_ = v.BindEnv("manager.jwt_secret")
+
 	setDefaults(v)
 
 	if err := v.ReadInConfig(); err != nil {
@@ -135,15 +141,21 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("server.port", 8080)
 	v.SetDefault("server.read_timeout", 30*time.Second)
 	v.SetDefault("server.write_timeout", 30*time.Second)
+	v.SetDefault("server.idle_timeout", 120*time.Second)
+	v.SetDefault("server.tls_enabled", false)
+	v.SetDefault("server.tls_cert", "")
+	v.SetDefault("server.tls_key", "")
 
 	v.SetDefault("proxy.enabled", true)
 	v.SetDefault("proxy.default_provider", "openai")
 	v.SetDefault("proxy.upstream_timeout", 60*time.Second)
 	v.SetDefault("proxy.require_auth", true)
+	v.SetDefault("proxy.max_request_bytes", 4*1024*1024)
 
 	v.SetDefault("manager.enabled", true)
 	v.SetDefault("manager.host", "0.0.0.0")
 	v.SetDefault("manager.port", 8090)
+	v.SetDefault("manager.allowed_origins", []string{"http://localhost:8090"})
 	v.SetDefault("manager.web_enabled", true)
 	v.SetDefault("manager.web_dist_dir", "internal/web/dist")
 
@@ -151,9 +163,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("redis.addr", "localhost:6379")
 	v.SetDefault("redis.password", "")
 	v.SetDefault("redis.db", 0)
-
-	v.SetDefault("postgres.enabled", false)
-	v.SetDefault("postgres.dsn", "postgres://postgres:postgres@localhost:5432/harness?sslmode=disable")
 
 	v.SetDefault("guardian.enabled", true)
 	v.SetDefault("guardian.block_injection", true)
@@ -168,16 +177,46 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("logging.format", "json")
 }
 
+// Insecure default secrets that must never be used in a real deployment.
+var insecureSecrets = map[string]bool{
+	"":                         true,
+	"dev-admin-token":          true,
+	"dev-jwt-secret-change-me": true,
+	"changeme":                 true,
+	"secret":                   true,
+}
+
 // Validate checks the configuration for correctness.
 func (c *Config) Validate() error {
 	if c.Server.Port <= 0 || c.Server.Port > 65535 {
 		return fmt.Errorf("server.port must be between 1 and 65535")
 	}
-	if c.Proxy.Enabled && c.Proxy.RequireAuth && len(c.Providers) == 0 && len(c.Providers) == 0 {
-		// auth can be satisfied by the key store; no hard requirement on providers here.
+	if c.Manager.Port <= 0 || c.Manager.Port > 65535 {
+		return fmt.Errorf("manager.port must be between 1 and 65535")
+	}
+	if c.Server.TLSEnabled {
+		if c.Server.TLSCert == "" || c.Server.TLSKey == "" {
+			return fmt.Errorf("server.tls_enabled requires server.tls_cert and server.tls_key")
+		}
+	}
+	if c.Proxy.MaxRequestBytes <= 0 {
+		return fmt.Errorf("proxy.max_request_bytes must be greater than 0")
 	}
 	if c.Guardian.RedactPII && !c.Guardian.Enabled {
 		return fmt.Errorf("guardian.redact_pii requires guardian.enabled")
+	}
+	// Reject wildcard CORS origins in any environment.
+	for _, o := range c.Manager.AllowedOrigins {
+		if o == "*" {
+			return fmt.Errorf("manager.allowed_origins must not contain \"*\"; specify explicit origins")
+		}
+	}
+	// Reject insecure default secrets.
+	if insecureSecrets[c.Manager.AdminToken] {
+		return fmt.Errorf("manager.admin_token is using an insecure default; set MH_MANAGER_ADMIN_TOKEN")
+	}
+	if insecureSecrets[c.Manager.JWTSecret] {
+		return fmt.Errorf("manager.jwt_secret is using an insecure default; set MH_MANAGER_JWT_SECRET")
 	}
 	return nil
 }

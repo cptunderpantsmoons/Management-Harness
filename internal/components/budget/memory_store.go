@@ -54,6 +54,7 @@ func (s *MemoryBudgetStore) GetUsage(ctx context.Context, identity *models.Ident
 	defer s.mu.RUnlock()
 	k := budgetKey(identity)
 	if u, ok := s.usage[k]; ok {
+		rolloverUsage(u, PeriodStart(time.Now().UTC(), periodOf(u)))
 		return u, nil
 	}
 	return &models.BudgetUsage{UserID: identity.UserID, TeamID: identity.TeamID, OrgID: identity.OrgID, Period: "monthly"}, nil
@@ -69,6 +70,7 @@ func (s *MemoryBudgetStore) IncrementUsage(ctx context.Context, identity *models
 		u = &models.BudgetUsage{UserID: identity.UserID, TeamID: identity.TeamID, OrgID: identity.OrgID, Period: "monthly"}
 		s.usage[k] = u
 	}
+	rolloverUsage(u, PeriodStart(time.Now().UTC(), periodOf(u)))
 	u.TotalSpend += cost
 	u.TokenCount += int64(tokens)
 	u.RequestCount++
@@ -92,3 +94,6 @@ func (s *MemoryBudgetStore) SetBudget(ctx context.Context, budget *models.Budget
 	s.budgets[k] = budget
 	return nil
 }
+
+// Ping is a no-op for the in-memory store.
+func (s *MemoryBudgetStore) Ping(ctx context.Context) error { return nil }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -91,58 +92,67 @@ func (s *MemorySink) Events() []*models.AuditEvent {
 func (s *MemorySink) Close() error { return nil }
 
 // AuditLogger buffers audit events and flushes them to configured sinks
-// while maintaining a hash chain for immutability.
+// while maintaining a hash chain for immutability. Events are never silently
+// dropped: they are appended to an in-memory queue that is drained by a
+// background worker. On shutdown the queue is fully flushed before the sinks
+// are closed. When MH_AUDIT_CHAIN_FILE is set, the latest chain hash is
+// persisted so integrity survives restarts.
 type AuditLogger struct {
-	sinks  []AuditSink
-	buffer chan *models.AuditEvent
-	chain  *HashChain
-	mu     sync.Mutex
-	log    *zap.Logger
-	done   chan struct{}
+	sinks     []AuditSink
+	mu        sync.Mutex
+	queue     []*models.AuditEvent
+	chain     *HashChain
+	seed      string
+	chainFile string
+	log       *zap.Logger
+	stop      chan struct{}
+	notify    chan struct{}
+	wg        sync.WaitGroup
 }
 
 // NewAuditLogger constructs an AuditLogger with the given sinks.
 func NewAuditLogger(sinks []AuditSink) *AuditLogger {
+	chainFile := os.Getenv("MH_AUDIT_CHAIN_FILE")
+	seed := genesis
+	if chainFile != "" {
+		if b, err := os.ReadFile(chainFile); err == nil && len(strings.TrimSpace(string(b))) > 0 {
+			seed = strings.TrimSpace(string(b))
+		}
+	}
 	return &AuditLogger{
-		sinks:  sinks,
-		buffer: make(chan *models.AuditEvent, 1024),
-		chain:  NewHashChain(genesis),
-		log:    zap.L().Named("audit"),
-		done:   make(chan struct{}),
+		sinks:     sinks,
+		chain:     NewHashChain(seed),
+		seed:      seed,
+		chainFile: chainFile,
+		log:       zap.L().Named("audit"),
+		stop:      make(chan struct{}),
+		notify:    make(chan struct{}, 1),
 	}
 }
 
 // Start launches the background flush worker.
 func (l *AuditLogger) Start(ctx context.Context) {
+	l.wg.Add(1)
 	go func() {
+		defer l.wg.Done()
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
-		batch := make([]*models.AuditEvent, 0, 256)
-		flush := func() {
-			if len(batch) == 0 {
-				return
-			}
-			l.flush(ctx, batch)
-			batch = batch[:0]
-		}
 		for {
 			select {
-			case e := <-l.buffer:
-				batch = append(batch, e)
-				if len(batch) >= 256 {
-					flush()
-				}
+			case <-l.notify:
+				l.drain(ctx)
 			case <-ticker.C:
-				flush()
-			case <-ctx.Done():
-				flush()
+				l.drain(ctx)
+			case <-l.stop:
+				l.drain(ctx)
 				return
 			}
 		}
 	}()
 }
 
-// Log stamps and enqueues an audit event.
+// Log stamps and enqueues an audit event. It never drops events; under load it
+// appends to the queue, which the flush worker drains.
 func (l *AuditLogger) Log(ctx context.Context, event *models.AuditEvent) error {
 	if event.ID == "" {
 		event.ID = uuid.NewString()
@@ -152,18 +162,29 @@ func (l *AuditLogger) Log(ctx context.Context, event *models.AuditEvent) error {
 	}
 	l.mu.Lock()
 	l.chain.Next(event)
+	l.queue = append(l.queue, event)
 	l.mu.Unlock()
 
+	// Signal the worker without blocking the caller.
 	select {
-	case l.buffer <- event:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+	case l.notify <- struct{}{}:
 	default:
-		// Drop under pressure but still hash-chain to keep integrity.
-		l.log.Warn("audit buffer full; dropping event", zap.String("action", event.Action))
-		return nil
 	}
+	return nil
+}
+
+func (l *AuditLogger) drain(ctx context.Context) {
+	l.mu.Lock()
+	if len(l.queue) == 0 {
+		l.mu.Unlock()
+		return
+	}
+	batch := l.queue
+	l.queue = make([]*models.AuditEvent, 0, len(batch))
+	l.mu.Unlock()
+
+	l.flush(ctx, batch)
+	l.persistChain()
 }
 
 func (l *AuditLogger) flush(ctx context.Context, batch []*models.AuditEvent) {
@@ -174,25 +195,20 @@ func (l *AuditLogger) flush(ctx context.Context, batch []*models.AuditEvent) {
 	}
 }
 
-// Flush forces any buffered events to be written.
+// persistChain writes the current chain hash to disk so integrity survives
+// restarts. No-op when chain persistence is not configured.
+func (l *AuditLogger) persistChain() {
+	if l.chainFile == "" {
+		return
+	}
+	if err := os.WriteFile(l.chainFile, []byte(l.chain.Current()), 0o644); err != nil {
+		l.log.Warn("failed to persist audit hash chain", zap.Error(err))
+	}
+}
+
+// Flush forces any queued events to be written synchronously.
 func (l *AuditLogger) Flush(ctx context.Context) error {
-	done := make(chan struct{})
-	go func() {
-		// Drain synchronously by forcing a flush via a tick is not trivial;
-		// instead we write directly from buffer.
-		batch := make([]*models.AuditEvent, 0, len(l.buffer))
-		for {
-			select {
-			case e := <-l.buffer:
-				batch = append(batch, e)
-			default:
-				l.flush(ctx, batch)
-				close(done)
-				return
-			}
-		}
-	}()
-	<-done
+	l.drain(ctx)
 	return nil
 }
 
@@ -201,15 +217,23 @@ func (l *AuditLogger) VerifyChain() (bool, error) {
 	for _, s := range l.sinks {
 		if ms, ok := s.(*MemorySink); ok {
 			events := ms.Events()
-			okChain, _ := verifyChainIntegrity(events, genesis)
+			okChain, _ := verifyChainIntegrity(events, l.seed)
 			return okChain, nil
 		}
 	}
 	return true, nil
 }
 
-// Close closes all sinks.
+// Close stops the flush worker, drains remaining events, and closes all sinks.
 func (l *AuditLogger) Close() error {
+	select {
+	case <-l.stop:
+		// already closed
+	default:
+		close(l.stop)
+	}
+	l.wg.Wait()
+	l.drain(context.Background())
 	for _, s := range l.sinks {
 		_ = s.Close()
 	}

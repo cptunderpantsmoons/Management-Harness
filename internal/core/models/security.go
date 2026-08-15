@@ -32,9 +32,10 @@ type Threat struct {
 
 // SecurityScanResult is the outcome of scanning a request or response.
 type SecurityScanResult struct {
-	IsSafe           bool     `json:"is_safe"`
-	Threats          []Threat `json:"threats"`
-	RedactedPrompt   string   `json:"redacted_prompt,omitempty"`
-	RedactedResponse string   `json:"redacted_response,omitempty"`
-	Confidence       float64  `json:"confidence"`
+	IsSafe           bool      `json:"is_safe"`
+	Threats          []Threat  `json:"threats"`
+	RedactedMessages []Message `json:"redacted_messages,omitempty"`
+	RedactedPrompt   string    `json:"redacted_prompt,omitempty"`
+	RedactedResponse string    `json:"redacted_response,omitempty"`
+	Confidence       float64   `json:"confidence"`
 }

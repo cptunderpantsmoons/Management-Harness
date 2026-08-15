@@ -11,6 +11,7 @@ import (
 
 	"github.com/laiw/management-harness/internal/adapters/anthropic"
 	"github.com/laiw/management-harness/internal/adapters/openai"
+	"github.com/laiw/management-harness/internal/components/circuitbreaker"
 	"github.com/laiw/management-harness/internal/components/auth"
 	"github.com/laiw/management-harness/internal/components/budget"
 	"github.com/laiw/management-harness/internal/components/cache"
@@ -41,6 +42,11 @@ func Build(configFile string) (*deps.Dependencies, error) {
 		if s, err := audit.NewFileSink(f); err == nil {
 			sinks = append(sinks, s)
 		}
+	} else {
+		zap.L().Warn("no MH_AUDIT_FILE configured: audit events are kept only in memory and are lost on restart")
+	}
+	if os.Getenv("MH_AUDIT_CHAIN_FILE") == "" {
+		zap.L().Warn("no MH_AUDIT_CHAIN_FILE configured: the audit hash chain is not persisted across restarts")
 	}
 	auditLogger := audit.NewAuditLogger(sinks)
 	auditLogger.Start(context.Background())
@@ -54,6 +60,7 @@ func Build(configFile string) (*deps.Dependencies, error) {
 		rdb := redis.NewClient(&redis.Options{Addr: cfg.Redis.Addr, Password: cfg.Redis.Password, DB: cfg.Redis.DB})
 		budgetStore = budget.NewRedisBudgetStore(rdb)
 	} else {
+		zap.L().Warn("redis disabled: budgets and usage counters use in-memory storage and will not survive restarts")
 		budgetStore = budget.NewMemoryBudgetStore()
 	}
 	memCache := cache.NewMemoryCache()
@@ -64,12 +71,18 @@ func Build(configFile string) (*deps.Dependencies, error) {
 		if !pc.Enabled {
 			continue
 		}
+		var base interfaces.LLMProvider
 		switch pc.Type {
 		case "anthropic":
-			providers[name] = anthropic.NewProvider(pc.APIKey, pc.BaseURL)
+			base = anthropic.NewProvider(pc.APIKey, pc.BaseURL)
 		default:
-			providers[name] = openai.NewProvider(pc.APIKey, pc.BaseURL)
+			base = openai.NewProvider(pc.APIKey, pc.BaseURL)
 		}
+		// Wrap with a circuit breaker so a flapping upstream is shed fast.
+		providers[name] = circuitbreaker.Wrap(name, base, circuitbreaker.DefaultConfig(),
+			func(p string, s circuitbreaker.State) {
+				metricsCollector.SetBreakerState(p, int(s))
+			})
 	}
 	if len(providers) == 0 {
 		// Always allow a no-op default so the proxy can start.

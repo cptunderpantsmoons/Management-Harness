@@ -122,8 +122,12 @@ func (g *Guardian) ScanRequest(ctx context.Context, req *models.ChatRequest) (*m
 	}
 
 	if g.opts.RedactPII {
-		// Rebuild a redacted prompt string for auditing.
+		// Rebuild a redacted prompt string for auditing and emit the redacted
+		// messages so downstream handlers forward the sanitized request upstream.
+		result.RedactedMessages = redactedMessages
 		result.RedactedPrompt = joinContents(redactedMessages)
+	} else {
+		result.RedactedMessages = req.Messages
 	}
 	return result, nil
 }
@@ -181,6 +185,9 @@ func (g *Guardian) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		// Pass redacted messages through via context for downstream handlers.
+		if res.RedactedMessages != nil {
+			req.Messages = res.RedactedMessages
+		}
 		ctx := context.WithValue(r.Context(), redactedReqKey, &req)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

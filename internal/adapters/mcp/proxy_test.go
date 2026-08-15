@@ -10,10 +10,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/laiw/management-harness/internal/components/budget"
+	"github.com/laiw/management-harness/internal/components/guardian"
 	"github.com/laiw/management-harness/internal/core/config"
 	"github.com/laiw/management-harness/internal/core/deps"
 	"github.com/laiw/management-harness/internal/core/interfaces"
 	"github.com/laiw/management-harness/internal/core/models"
+	"github.com/laiw/management-harness/internal/observability/audit"
 )
 
 type stubProvider struct{}
@@ -37,10 +40,19 @@ func (stubProvider) EstimateCost(ctx context.Context, req *models.ChatRequest) (
 func newTestProxy() *MCPProxy {
 	cfg := &config.Config{}
 	cfg.Proxy.DefaultProvider = "stub"
+	cfg.Proxy.RequireAuth = false
+	cfg.Guardian.Enabled = true
+	cfg.Guardian.RedactPII = true
+	cfg.Guardian.BlockInjection = true
+	cfg.Guardian.BlockJailbreak = true
 	d := &deps.Dependencies{
 		Config:    cfg,
 		Providers: map[string]interfaces.LLMProvider{"stub": stubProvider{}},
+		Guardian:  guardian.NewGuardian(nil, nil, nil).WithOptions(guardian.Options{BlockInjection: true, BlockJailbreak: true, RedactPII: true}),
+		Budget:    budget.NewBudgetEnforcer(budget.NewMemoryBudgetStore(), nil, nil),
+		Audit:     audit.NewAuditLogger(nil),
 	}
+	d.Audit.Start(context.Background())
 	return NewMCPProxy(d)
 }
 

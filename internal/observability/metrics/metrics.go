@@ -6,31 +6,40 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 // MetricsCollector records request, token, cost, and threat metrics.
 type MetricsCollector struct {
+	reg *prometheus.Registry
+
 	requestsTotal   *prometheus.CounterVec
 	requestDuration *prometheus.HistogramVec
 	tokensTotal     *prometheus.CounterVec
 	costTotal       *prometheus.CounterVec
 	threatsDetected *prometheus.CounterVec
 	cacheHits       *prometheus.CounterVec
+	breakerState    *prometheus.GaugeVec
+	budgetExceeded  *prometheus.CounterVec
 }
 
-// NewMetricsCollector constructs a MetricsCollector and registers its metrics.
+// NewMetricsCollector constructs a MetricsCollector and registers its metrics on
+// a dedicated registry so exposition (Handler) is independent of the global
+// default registry.
 func NewMetricsCollector() *MetricsCollector {
-	return &MetricsCollector{
-		requestsTotal: promauto.NewCounterVec(prometheus.CounterOpts{
+	reg := prometheus.NewRegistry()
+
+	m := &MetricsCollector{
+		reg: reg,
+
+		requestsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: "harness",
 			Subsystem: "proxy",
 			Name:      "requests_total",
 			Help:      "Total number of proxied requests.",
 		}, []string{"provider", "model", "status"}),
 
-		requestDuration: promauto.NewHistogramVec(prometheus.HistogramOpts{
+		requestDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Namespace: "harness",
 			Subsystem: "proxy",
 			Name:      "request_duration_seconds",
@@ -38,34 +47,60 @@ func NewMetricsCollector() *MetricsCollector {
 			Buckets:   prometheus.DefBuckets,
 		}, []string{"provider", "model", "status"}),
 
-		tokensTotal: promauto.NewCounterVec(prometheus.CounterOpts{
+		tokensTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: "harness",
 			Subsystem: "proxy",
 			Name:      "tokens_total",
 			Help:      "Total tokens processed.",
 		}, []string{"provider", "model", "token_type"}),
 
-		costTotal: promauto.NewCounterVec(prometheus.CounterOpts{
+		costTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: "harness",
 			Subsystem: "budget",
 			Name:      "cost_total_usd",
 			Help:      "Total estimated cost in USD.",
 		}, []string{"user_id", "team_id", "provider"}),
 
-		threatsDetected: promauto.NewCounterVec(prometheus.CounterOpts{
+		threatsDetected: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: "harness",
 			Subsystem: "guardian",
 			Name:      "threats_detected_total",
 			Help:      "Total threats detected by the guardian.",
 		}, []string{"threat_type", "severity"}),
 
-		cacheHits: promauto.NewCounterVec(prometheus.CounterOpts{
+		cacheHits: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Namespace: "harness",
 			Subsystem: "cache",
 			Name:      "cache_hits_total",
 			Help:      "Total cache hits/misses.",
 		}, []string{"result"}),
+
+		breakerState: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: "harness",
+			Subsystem: "provider",
+			Name:      "circuit_breaker_state",
+			Help:      "Circuit breaker state per provider (0=closed, 1=open, 2=half-open).",
+		}, []string{"provider"}),
+
+		budgetExceeded: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: "harness",
+			Subsystem: "proxy",
+			Name:      "budget_exceeded_total",
+			Help:      "Total requests rejected due to budget limits.",
+		}, []string{"provider"}),
 	}
+
+	reg.MustRegister(
+		m.requestsTotal,
+		m.requestDuration,
+		m.tokensTotal,
+		m.costTotal,
+		m.threatsDetected,
+		m.cacheHits,
+		m.breakerState,
+		m.budgetExceeded,
+	)
+	return m
 }
 
 // RecordRequest records request count and latency.
@@ -94,7 +129,18 @@ func (m *MetricsCollector) RecordCache(result string) {
 	m.cacheHits.WithLabelValues(result).Inc()
 }
 
-// Handler returns the Prometheus metrics HTTP handler.
+// SetBreakerState publishes the circuit breaker state for a provider
+// (0=closed, 1=open, 2=half-open).
+func (m *MetricsCollector) SetBreakerState(provider string, state int) {
+	m.breakerState.WithLabelValues(provider).Set(float64(state))
+}
+
+// RecordBudgetExceeded increments the budget-rejection counter.
+func (m *MetricsCollector) RecordBudgetExceeded(provider string) {
+	m.budgetExceeded.WithLabelValues(provider).Inc()
+}
+
+// Handler returns the Prometheus metrics HTTP handler for this collector.
 func (m *MetricsCollector) Handler() http.Handler {
-	return promhttp.Handler()
+	return promhttp.HandlerFor(m.reg, promhttp.HandlerOpts{})
 }

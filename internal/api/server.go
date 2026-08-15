@@ -51,7 +51,7 @@ func (s *Server) setupRoutes() *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.NewRateLimiter(1000, time.Minute).Middleware)
 	r.Use(cors.New(cors.Options{
-		AllowedOrigins: []string{"*"},
+		AllowedOrigins: s.cfg.Manager.AllowedOrigins,
 		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{"Authorization", "Content-Type"},
 	}).Handler)
@@ -60,47 +60,82 @@ func (s *Server) setupRoutes() *chi.Mux {
 		JWTSecret:  s.cfg.Manager.JWTSecret,
 		AdminToken: s.cfg.Manager.AdminToken,
 	})
+	adminMw := middleware.RequireAdmin()
 
+	// Unauthenticated observability endpoints (parity with the proxy).
+	r.Handle("/metrics", s.deps.Metrics.Handler())
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/readyz", s.handleReady)
+	r.Get("/livez", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "alive"})
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(authMw)
+
+		// Read endpoints: any authenticated principal.
 		r.Get("/users", s.handleListUsers)
-		r.Post("/users", s.handleCreateUser)
 		r.Get("/users/{id}", s.handleGetUser)
-		r.Put("/users/{id}", s.handleUpdateUser)
-		r.Delete("/users/{id}", s.handleDeleteUser)
-
 		r.Get("/users/{id}/keys", s.handleListKeys)
-		r.Post("/users/{id}/keys", s.handleCreateKey)
-		r.Post("/users/{id}/keys/{key_id}/revoke", s.handleRevokeKey)
-
 		r.Get("/users/{id}/budget", s.handleGetBudget)
-		r.Put("/users/{id}/budget", s.handleSetBudget)
 		r.Get("/budget/usage", s.handleGetUsage)
-
 		r.Get("/policies", s.handleListPolicies)
-		r.Post("/policies", s.handleCreatePolicy)
-		r.Put("/policies/{id}", s.handleUpdatePolicy)
-		r.Post("/policies/{id}/activate", s.handleActivatePolicy)
-
 		r.Get("/audit/events", s.handleListAuditEvents)
-		r.Get("/audit/export", s.handleExportAudit)
 		r.Get("/audit/verify", s.handleVerifyAudit)
+
+		// Mutating endpoints: admin only.
+		r.With(adminMw).Post("/users", s.handleCreateUser)
+		r.With(adminMw).Put("/users/{id}", s.handleUpdateUser)
+		r.With(adminMw).Delete("/users/{id}", s.handleDeleteUser)
+		r.With(adminMw).Post("/users/{id}/keys", s.handleCreateKey)
+		r.With(adminMw).Post("/users/{id}/keys/{key_id}/revoke", s.handleRevokeKey)
+		r.With(adminMw).Put("/users/{id}/budget", s.handleSetBudget)
+		r.With(adminMw).Post("/policies", s.handleCreatePolicy)
+		r.With(adminMw).Put("/policies/{id}", s.handleUpdatePolicy)
+		r.With(adminMw).Post("/policies/{id}/activate", s.handleActivatePolicy)
+		r.With(adminMw).Get("/audit/export", s.handleExportAudit)
 	})
 
 	r.NotFound(web.Handler().ServeHTTP)
 	return r
 }
 
+// handleReady verifies the manager's dependencies are reachable. It uses a
+// detached context with its own deadline so client cancellation does not affect
+// the probe.
+func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if s.deps.BudgetStore != nil {
+		if err := s.deps.BudgetStore.Ping(ctx); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "not_ready", "reason": "budget store unreachable"})
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+}
+
 // Start launches the HTTP server.
 func (s *Server) Start() error {
 	addr := fmt.Sprintf("%s:%d", s.cfg.Manager.Host, s.cfg.Manager.Port)
 	s.log.Info("starting management API", zap.String("addr", addr))
-	s.httpSrv = &http.Server{Addr: addr, Handler: s.router}
-	if err := s.httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	s.httpSrv = &http.Server{
+		Addr:         addr,
+		Handler:      s.router,
+		ReadTimeout:  s.cfg.Server.ReadTimeout,
+		WriteTimeout: s.cfg.Server.WriteTimeout,
+		IdleTimeout:  s.cfg.Server.IdleTimeout,
+	}
+	var err error
+	if s.cfg.Server.TLSEnabled {
+		s.log.Info("management API listening with TLS")
+		err = s.httpSrv.ListenAndServeTLS(s.cfg.Server.TLSCert, s.cfg.Server.TLSKey)
+	} else {
+		err = s.httpSrv.ListenAndServe()
+	}
+	if err != nil && err != http.ErrServerClosed {
 		return err
 	}
 	return nil

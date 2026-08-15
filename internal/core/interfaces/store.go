@@ -22,4 +22,6 @@ type BudgetStore interface {
 	GetUsage(ctx context.Context, identity *models.Identity) (*models.BudgetUsage, error)
 	IncrementUsage(ctx context.Context, identity *models.Identity, cost float64, tokens int) error
 	SetBudget(ctx context.Context, budget *models.Budget) error
+	// Ping verifies the backing store is reachable (used for readiness probes).
+	Ping(ctx context.Context) error
 }
