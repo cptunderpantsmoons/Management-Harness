@@ -1,0 +1,22 @@
+# Binaries
+/bin/
+*.exe
+
+# Env
+.env
+
+# Local data
+*.log
+data/
+
+# Build artifacts
+dist-build/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Go test cache output
+*.test
+coverage.out

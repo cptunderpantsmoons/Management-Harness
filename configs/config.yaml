@@ -1,0 +1,57 @@
+server:
+  host: "0.0.0.0"
+  port: 8080
+  read_timeout: 30s
+  write_timeout: 30s
+
+proxy:
+  enabled: true
+  default_provider: openai
+  upstream_timeout: 60s
+  require_auth: true
+
+manager:
+  enabled: true
+  host: "0.0.0.0"
+  port: 8090
+  admin_token: "dev-admin-token"
+  jwt_secret: "dev-jwt-secret-change-me"
+  web_enabled: true
+  web_dist_dir: "internal/web/dist"
+
+redis:
+  enabled: false
+  addr: "localhost:6379"
+  password: ""
+  db: 0
+
+postgres:
+  enabled: false
+  dsn: "postgres://harness:harness@localhost:5432/harness?sslmode=disable"
+
+providers:
+  openai:
+    type: openai
+    api_key: "sk-your-key"
+    base_url: "https://api.openai.com/v1"
+    enabled: false
+  anthropic:
+    type: anthropic
+    api_key: "sk-ant-your-key"
+    base_url: "https://api.anthropic.com/v1"
+    enabled: false
+
+guardian:
+  enabled: true
+  block_injection: true
+  block_jailbreak: true
+  redact_pii: true
+
+metrics:
+  enabled: true
+  port: 9091
+  path: /metrics
+
+logging:
+  level: info
+  format: json

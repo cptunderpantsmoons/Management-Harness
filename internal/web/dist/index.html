@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Management Harness</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b0f17; --panel:#131a26; --accent:#4f8cff; --text:#e6edf3; --muted:#8b98a9; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:16px 24px; border-bottom:1px solid #1f2937; display:flex; align-items:center; gap:12px; }
+    header h1 { font-size:18px; margin:0; font-weight:600; }
+    .badge { background:var(--accent); color:#fff; font-size:11px; padding:2px 8px; border-radius:999px; }
+    main { padding:24px; display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+    .card { background:var(--panel); border:1px solid #1f2937; border-radius:12px; padding:18px; }
+    .card h2 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+    .metric { font-size:28px; font-weight:700; }
+    .sub { color:var(--muted); font-size:12px; margin-top:4px; }
+    nav { display:flex; gap:8px; padding:0 24px 16px; flex-wrap:wrap; }
+    nav button { background:var(--panel); border:1px solid #1f2937; color:var(--text); padding:8px 14px; border-radius:8px; cursor:pointer; }
+    nav button:hover { border-color:var(--accent); }
+    #content { padding:0 24px 32px; }
+    pre { background:#0d1320; border:1px solid #1f2937; border-radius:10px; padding:14px; overflow:auto; max-height:420px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Management Harness</h1>
+    <span class="badge">v0.1.0</span>
+  </header>
+  <nav>
+    <button data-view="overview">Overview</button>
+    <button data-view="users">Users</button>
+    <button data-view="policies">Policies</button>
+    <button data-view="audit">Audit Log</button>
+  </nav>
+  <main id="cards">
+    <div class="card"><h2>Requests</h2><div class="metric" id="m-requests">–</div><div class="sub">proxied</div></div>
+    <div class="card"><h2>Est. Spend</h2><div class="metric" id="m-spend">$–</div><div class="sub">this period</div></div>
+    <div class="card"><h2>Threats</h2><div class="metric" id="m-threats">–</div><div class="sub">blocked</div></div>
+    <div class="card"><h2>Providers</h2><div class="metric" id="m-providers">–</div><div class="sub">online</div></div>
+  </main>
+  <div id="content"></div>
+
+  <script>
+    const token = new URLSearchParams(location.search).get('token') || localStorage.getItem('mh_token') || '';
+    const auth = token ? { headers: { Authorization: 'Bearer ' + token } } : {};
+
+    async function load(view) {
+      const el = document.getElementById('content');
+      try {
+        if (view === 'overview') {
+          el.innerHTML = '<pre>Management Harness is operational. Use the API at /api/v1 with a bearer token.</pre>';
+        } else if (view === 'users') {
+          const r = await fetch('/api/v1/users', auth); const j = await r.json();
+          el.innerHTML = '<pre>' + JSON.stringify(j, null, 2) + '</pre>';
+        } else if (view === 'policies') {
+          const r = await fetch('/api/v1/policies', auth); const j = await r.json();
+          el.innerHTML = '<pre>' + JSON.stringify(j, null, 2) + '</pre>';
+        } else if (view === 'audit') {
+          const r = await fetch('/api/v1/audit/events', auth); const j = await r.json();
+          el.innerHTML = '<pre>' + JSON.stringify(j, null, 2) + '</pre>';
+        }
+      } catch (e) {
+        el.innerHTML = '<pre>Error: ' + e.message + '</pre>';
+      }
+    }
+
+    document.querySelectorAll('nav button').forEach(b => {
+      b.addEventListener('click', () => load(b.dataset.view));
+    });
+
+    document.getElementById('m-providers').textContent = 'n/a';
+    load('overview');
+  </script>
+</body>
+</html>
