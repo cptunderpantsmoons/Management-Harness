@@ -34,11 +34,29 @@ providers:
     api_key: "sk-your-key"
     base_url: "https://api.openai.com/v1"
     enabled: false
+    # Per-provider circuit-breaker override. Omit to use the global defaults
+    # under the `breaker` block below.
+    breaker:
+      max_failures: 5
+      cooldown: 10s
   anthropic:
     type: anthropic
     api_key: "sk-ant-your-key"
     base_url: "https://api.anthropic.com/v1"
     enabled: false
+
+# Circuit breaker: trips open after `max_failures` consecutive provider errors
+# and stays open for `cooldown` before probing with a single request. Per-provider
+# overrides are honored via providers.<name>.breaker.
+breaker:
+  max_failures: 5
+  cooldown: 10s
+
+# Token-cost pricing (USD per 1K tokens) for the per-identity cost metric and
+# budget-estimate reconciliation. Known models use the built-in price table;
+# unknown models fall back to `default_rate`.
+pricing:
+  default_rate: 3.0
 
 guardian:
   enabled: true

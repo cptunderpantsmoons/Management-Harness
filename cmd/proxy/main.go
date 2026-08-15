@@ -152,6 +152,7 @@ func handleChatCompletion(d *deps.Dependencies) http.HandlerFunc {
 		d.Metrics.RecordTokens(provider.Name(), req.Model, "prompt", resp.Usage.PromptTokens)
 		d.Metrics.RecordTokens(provider.Name(), req.Model, "completion", resp.Usage.CompletionTokens)
 		recordBudget(d, r, cost, resp.Usage.TotalTokens)
+		recordCost(d, r, provider, req.Model, resp.Usage)
 
 		if redacted, _ := d.Guardian.ScanResponse(r.Context(), resp.Choices[0].Message.Content); !redacted.IsSafe {
 			resp.Choices[0].Message.Content = redacted.RedactedResponse
@@ -207,6 +208,7 @@ func handleChatStream(d *deps.Dependencies) http.HandlerFunc {
 		}
 		_, _ = w.Write([]byte("data: [DONE]\n\n"))
 		recordBudget(d, r, cost, totalTokens)
+		recordCost(d, r, provider, req.Model, models.Usage{CompletionTokens: totalTokens})
 		d.Metrics.RecordTokens(provider.Name(), req.Model, "completion", totalTokens)
 		d.Metrics.RecordRequest(provider.Name(), req.Model, "success", time.Since(start))
 		auditProxy(d, r, "proxy.request", "success")
@@ -242,6 +244,7 @@ func handleAnthropicMessages(d *deps.Dependencies) http.HandlerFunc {
 			return
 		}
 		recordBudget(d, r, cost, resp.Usage.TotalTokens)
+		recordCost(d, r, provider, req.Model, resp.Usage)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(resp)
 		auditProxy(d, r, "proxy.request", "success")
@@ -315,6 +318,24 @@ func enforceBudget(d *deps.Dependencies, r *http.Request, req *models.ChatReques
 		return cost, false
 	}
 	return cost, true
+}
+
+// recordCost records the per-identity USD cost of a successful request so the
+// harness_budget_cost_total_usd metric reflects real spend. It is a no-op when
+// the request is unauthenticated (no identity to attribute the cost to).
+func recordCost(d *deps.Dependencies, r *http.Request, provider interfaces.LLMProvider, model string, usage models.Usage) {
+	if !d.Config.Proxy.RequireAuth {
+		return
+	}
+	identity, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		return
+	}
+	cost, err := d.Pricing.Price(provider.Name(), model, usage)
+	if err != nil {
+		return
+	}
+	d.Metrics.RecordCost(identity.UserID, identity.TeamID, provider.Name(), cost)
 }
 
 // recordBudget persists spend/usage after a successful request.

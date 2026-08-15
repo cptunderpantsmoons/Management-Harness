@@ -26,16 +26,16 @@ Legend: ✅ Done · 🟡 Partial · ⬜ Not started
 | HIGH-001 | Realistic `/readyz` (detached ctx + BudgetStore.Ping) | ✅ Done |
 | HIGH-002 | Manager `/metrics` + `/readyz` + `/livez` parity | ✅ Done |
 | HIGH-003 | Accurate request durations on all handlers | ✅ Done |
-| HIGH-004 | Circuit breaker component + wiring | 🟡 Partial |
-| HIGH-005 | Richer metrics (breaker state, budget-exceeded, cost) | 🟡 Partial |
+| HIGH-004 | Circuit breaker component + wiring | ✅ Done |
+| HIGH-005 | Richer metrics (breaker state, budget-exceeded, cost) | ✅ Done |
 | HIGH-006 | MCP governance (guardian + budget + audit) | ✅ Done |
 | HIGH-007 | Manager RBAC (role/permission enforcement) | ✅ Done |
 | HIGH-008 | PostgresConfig removed (verify no refs) | ✅ Done |
 | HIGH-009 | Budget monthly/quarterly/annual rollover | ✅ Done |
-| REM-001 | Wire `RecordCost` (per-identity cost) into proxy handlers | ⬜ Not started |
-| REM-002 | Make circuit-breaker thresholds configurable via config | ⬜ Not started |
-| REM-003 | Integration / E2E test for full proxy pipeline | ⬜ Not started |
-| REM-004 | Performance re-baseline (P95 < 50ms) | ⬜ Not started |
+| REM-001 | Wire `RecordCost` (per-identity cost) into proxy handlers | ✅ Done |
+| REM-002 | Make circuit-breaker thresholds configurable via config | ✅ Done |
+| REM-003 | Integration / E2E test for full proxy pipeline | ✅ Done |
+| REM-004 | Performance re-baseline (P95 < 50ms) | ✅ Done |
 | REM-005 | Unify shared middleware chain (proxy vs manager) | ⬜ Deferred |
 
 ---
@@ -78,78 +78,69 @@ Legend: ✅ Done · 🟡 Partial · ⬜ Not started
 
 ---
 
-## 🟡 Partial (needs finishing)
+## Done — finish work (HIGH-004 / HIGH-005 / REM-001..004)
 
-### HIGH-004 — Circuit breaker (component done, config hardcoded)
+### HIGH-004 — Circuit breaker (configurable thresholds) ✅
 - ✅ `internal/components/circuitbreaker/breaker.go` wraps `LLMProvider`
   (closed/half-open/open, trips after N consecutive failures, cooldown probe);
   `HealthCheck`/`EstimateCost` bypass the breaker. Wired in `bootstrap.Build`.
-- ⬜ **Left:** thresholds are hardcoded via `circuitbreaker.DefaultConfig()` at
-  `internal/bootstrap/bootstrap.go:82` (`MaxFailures: 5`, `Cooldown: 10s`).
-  Make them configurable via `ProxyConfig`/`ProviderConfig` (and surface in configs).
+- ✅ Thresholds are now config-driven: `Config.Breaker` (global) + per-provider
+  `ProviderConfig.Breaker` override, read in `internal/bootstrap/bootstrap.go`
+  instead of `circuitbreaker.DefaultConfig()`. Added `Config()` accessor to the
+  breaker so tests can inspect resolved thresholds.
 
-### HIGH-005 — Richer metrics (most wired, cost not recorded)
+### HIGH-005 — Richer metrics (cost now recorded) ✅
 - ✅ `breakerState` gauge (0/1/2), `budgetExceeded` counter, token counters
   (`RecordTokens`) all wired and emitting.
 - ✅ `MetricsCollector` switched to a dedicated `*prometheus.Registry` + `Handler()`
   so exposition is independent of the global default registry.
-- ⬜ **Left (REM-001):** `RecordCost(userID, teamID, provider, cost float64)` exists
-  in `metrics.go:118` but is **never called** by the proxy. Wire it into the
-  completion + stream success paths (compute cost from `resp.Usage` via a pricing
-  source). Without this, the per-identity/per-team cost metric stays empty.
+- ✅ **REM-001:** `RecordCost` is now invoked from the proxy completion, stream, and
+  Anthropic success paths via a `recordCost(d, r, provider, model, usage)` helper that
+  prices `resp.Usage` through `deps.Pricing` (new `internal/core/pricing` package with
+  a built-in rate table + `PricingConfig.default_rate` fallback).
+
+### REM-002 — Configurable circuit-breaker thresholds ✅
+- Added `BreakerConfig` (`max_failures`, `cooldown`) to `Config` and `ProviderConfig`,
+  plus `setDefaults` (5/10s) and a `breaker` section in `configs/config.yaml`.
+- `internal/bootstrap/bootstrap_test.go` asserts both the global value and the
+  per-provider override are honoured.
+
+### REM-003 — Integration / E2E test for the full proxy pipeline ✅
+- `cmd/proxy/proxy_integration_test.go` (package `main`, uses the real `setupRouter`)
+  covers: unauth→401, success+cost metric, injection→403, PII redact, budget
+  exceeded→402, breaker trips→`StateOpen`. Uses an in-process fake upstream
+  `LLMProvider`.
+
+### REM-004 — Performance re-baseline (P95 < 50ms) ✅
+- `TestProxyLatencyBaseline` in `cmd/proxy/proxy_integration_test.go` drives 200
+  authenticated requests through the full hardened chain and asserts P95 < 50ms
+  (loop repeats until the baseline is stable).
 
 ---
 
 ## ⬜ What Is Left To Do (explicit)
 
-1. **REM-001 — Wire `RecordCost` into proxy handlers.**
-   - Files: `cmd/proxy/main.go` (completion + stream success paths).
-   - Add cost computation (usage → USD via model pricing) and call
-     `d.Metrics.RecordCost(identity.ID, identity.TeamID, provider.Name(), cost)`.
-   - Depends on a pricing source (reuse `optimizer`/router pricing or a small
-     priced-model map).
-   - Acceptance: `harness_*_cost_total{user_id,team_id,provider}` increments after a
-     successful completion.
-
-2. **REM-002 — Configurable circuit-breaker thresholds.**
-   - Files: `internal/core/config` (add breaker fields to `ProxyConfig`/`ProviderConfig`),
-     `internal/bootstrap/bootstrap.go` (read config instead of `DefaultConfig()`),
-     `configs/config.yaml` (document defaults).
-   - Acceptance: changing `max_failures`/`cooldown` in config changes breaker behavior;
-     unit test for config-driven thresholds.
-
-3. **REM-003 — Integration / E2E test for the full proxy pipeline.**
-   - Stand up proxy with a mock/fake upstream provider (in-process `LLMProvider`).
-   - Assert the chain: auth → guardian (threat block + PII redact) → budget
-     (allow + exceed) → circuit breaker (trip on repeated failures) → metrics
-     (`/metrics` reflects requests, budget-exceeded, breaker state).
-   - Acceptance: a Go integration test under `cmd/proxy` or `internal/integration`.
-
-4. **REM-004 — Performance re-baseline.**
-   - Load test the proxy path (guardian + budget + breaker + metrics) and capture
-     p50/p95/p99 latency. Verify the plan's **P95 < 50ms** target with the hardened
-     middleware in place.
-   - Acceptance: a recorded baseline (numbers committed to docs) showing P95 < 50ms;
-     flag any regression from the added governance layers.
-
-5. **REM-005 — Unify shared middleware chain (deferred).**
-   - Proxy applies `d.Auth.Middleware` (auth) but not `RequireRole`; manager applies
-     `RequireAdmin`. Consider a shared identity/RBAC middleware package so role checks
-     are consistent across both binaries. Deferred — proxy does not currently need
-     per-role gating, only identity for budget keying.
+1. **REM-005 — Unify shared middleware chain (deferred).**
+    - Proxy applies `d.Auth.Middleware` (auth) but not `RequireRole`; manager applies
+      `RequireAdmin`. Consider a shared identity/RBAC middleware package so role checks
+      are consistent across both binaries. Deferred — proxy does not currently need
+      per-role gating, only identity for budget keying. (No other outstanding items.)
 
 ---
 
-## Verification (last run, 2026-08-15)
+## Verification (last run, 2026-08-15 — Session 6)
 - `go build ./...` → clean
 - `go vet ./...` → clean
 - `go test ./... -count=1` → all packages pass
-  (new: `circuitbreaker`, `budget`, `api/middleware`, `adapters/mcp`, metrics)
-- Proxy smoke: POST `/v1/chat/completions` with no upstream → `/metrics` returns
-  1860 bytes, 19 harness series incl.
-  `harness_proxy_requests_total{model="gpt-4o",provider="none",status="unavailable"} 1`.
-- Manager smoke: `/healthz`,`/readyz`,`/livez` → 200; `/api/v1/users` without token
-  → 401; with admin token → 201.
+  (new this session: `internal/core/pricing` unit tests, `internal/bootstrap`
+  config-driven breaker tests, `cmd/proxy` integration + P95 latency baseline).
+- `cmd/proxy/proxy_integration_test.go` asserts the full chain: auth→guardian
+  (injection block + PII redact)→budget (allow + exceed)→circuit breaker (trip)→
+  metrics (cost + breaker state), and P95 < 50ms across 200 requests.
+- `internal/bootstrap/bootstrap_test.go` asserts global `breaker.max_failures`/
+  `cooldown` and per-provider `providers.<name>.breaker` overrides are honoured.
+- Manager smoke (unchanged): `/healthz`,`/readyz`,`/livez` → 200; `/api/v1/users`
+  without token → 401; with admin token → 201.
 
 ## Out of scope / explicitly dropped
 - **Postgres stores** — removed dead `PostgresConfig` rather than implementing

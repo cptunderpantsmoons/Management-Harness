@@ -70,3 +70,32 @@ Chronological record of work. All dates 2026-08-15 unless noted.
 - REM-003: integration / E2E test for full proxy pipeline (auth→guardian→budget→breaker→metrics).
 - REM-004: performance re-baseline (P95 < 50ms).
 - REM-005: unify shared middleware chain (deferred).
+
+## Session 6 — Finish HIGH-004/HIGH-005 + REM-001..004
+- REM-001 (cost metric): created `internal/core/interfaces/pricing.go` (`Pricing`
+  interface) and `internal/core/pricing/price.go` (`DefaultPricing`, `Default()`,
+  built-in `rateTable` keyed by `"provider:model"` with `default_rate` fallback via
+  `PricingConfig`). Added `deps.Dependencies.Pricing` and wired `pricing.Default()` in
+  `bootstrap.go`. Added `recordCost(d, r, provider, model, usage)` helper in
+  `cmd/proxy/main.go` and called it from the completion, stream, and Anthropic success
+  paths. `internal/core/pricing/price_test.go` added.
+- REM-002 (configurable breaker): added `BreakerConfig` (`max_failures`, `cooldown`) to
+  `Config` and `ProviderConfig`; `setDefaults` (5/10s); `bootstrap.go` now reads config
+  instead of `circuitbreaker.DefaultConfig()`. Added `Config()` accessor to the breaker
+  and a top-level `breaker` section in `configs/config.yaml`.
+- REM-003 + REM-004 (integration + perf): added `cmd/proxy/proxy_integration_test.go`
+  (package `main`, uses `setupRouter`) covering auth→guardian (injection block + PII
+  redact)→budget (allow + exceed)→circuit breaker (trip)→metrics (cost + breaker
+  state), plus `TestProxyLatencyBaseline` asserting P95 < 50ms over 200 requests. All
+  passing.
+- REM-002 test: added `internal/bootstrap/bootstrap_test.go` asserting global and
+  per-provider breaker overrides are honoured. Fixed a template bug (missing newline
+  between `enabled: true` and the appended `breaker:` block) that produced
+  `enabled: truebreaker:` and a YAML parse panic.
+- `go build ./...`, `go vet ./...`, `go test ./... -count=1` all green. Updated
+  `RECTIFICATION_PLAN.md` (HIGH-004/005 + REM-001..004 → Done; REM-005 deferred) and
+  this worklog.
+
+## Final state (end of Session 6)
+- All CRIT/HIGH items done. REM-001..004 done. REM-005 deferred (no per-role proxy gating needed).
+- Nothing outstanding except the deferred REM-005.

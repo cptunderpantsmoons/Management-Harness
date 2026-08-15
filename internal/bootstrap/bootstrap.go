@@ -24,6 +24,7 @@ import (
 	"github.com/laiw/management-harness/internal/core/interfaces"
 	"github.com/laiw/management-harness/internal/observability/audit"
 	"github.com/laiw/management-harness/internal/observability/metrics"
+	"github.com/laiw/management-harness/internal/core/pricing"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -65,7 +66,10 @@ func Build(configFile string) (*deps.Dependencies, error) {
 	}
 	memCache := cache.NewMemoryCache()
 
-	// Providers.
+	// Provider breaker defaults come from the global breaker config, with each
+	// provider allowed to override via providers.<name>.breaker.
+	globalBreaker := cfg.Breaker
+
 	providers := map[string]interfaces.LLMProvider{}
 	for name, pc := range cfg.Providers {
 		if !pc.Enabled {
@@ -78,11 +82,22 @@ func Build(configFile string) (*deps.Dependencies, error) {
 		default:
 			base = openai.NewProvider(pc.APIKey, pc.BaseURL)
 		}
+		// Per-provider values take precedence over the global defaults.
+		bf := globalBreaker.MaxFailures
+		if pc.Breaker.MaxFailures > 0 {
+			bf = pc.Breaker.MaxFailures
+		}
+		cd := globalBreaker.Cooldown
+		if pc.Breaker.Cooldown > 0 {
+			cd = pc.Breaker.Cooldown
+		}
 		// Wrap with a circuit breaker so a flapping upstream is shed fast.
-		providers[name] = circuitbreaker.Wrap(name, base, circuitbreaker.DefaultConfig(),
-			func(p string, s circuitbreaker.State) {
-				metricsCollector.SetBreakerState(p, int(s))
-			})
+		providers[name] = circuitbreaker.Wrap(name, base, circuitbreaker.Config{
+			MaxFailures: bf,
+			Cooldown:    cd,
+		}, func(p string, s circuitbreaker.State) {
+			metricsCollector.SetBreakerState(p, int(s))
+		})
 	}
 	if len(providers) == 0 {
 		// Always allow a no-op default so the proxy can start.
@@ -124,6 +139,7 @@ func Build(configFile string) (*deps.Dependencies, error) {
 		KeyStore:     keyStore,
 		BudgetStore:  budgetStore,
 		Providers:    providers,
+		Pricing:      pricing.Default(),
 	}, nil
 }
 

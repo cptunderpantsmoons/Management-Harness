@@ -139,6 +139,13 @@ func (b *Provider) State() State {
 	return b.state
 }
 
+// Config returns a copy of the breaker configuration (useful for inspection/tests).
+func (b *Provider) Config() Config {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.cfg
+}
+
 // Name returns the underlying provider name.
 func (b *Provider) Name() string { return b.delegate.Name() }
 

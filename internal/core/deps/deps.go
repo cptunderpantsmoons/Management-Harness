@@ -30,4 +30,5 @@ type Dependencies struct {
 	KeyStore     interfaces.KeyStore
 	BudgetStore  interfaces.BudgetStore
 	Providers    map[string]interfaces.LLMProvider
+	Pricing      interfaces.Pricing
 }

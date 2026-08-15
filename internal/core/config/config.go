@@ -11,14 +11,31 @@ import (
 
 // Config is the top-level configuration for the Management Harness.
 type Config struct {
-	Server    ServerConfig              `mapstructure:"server"`
-	Proxy     ProxyConfig               `mapstructure:"proxy"`
-	Manager   ManagerConfig             `mapstructure:"manager"`
-	Redis     RedisConfig               `mapstructure:"redis"`
-	Providers map[string]ProviderConfig `mapstructure:"providers"`
-	Guardian  GuardianConfig            `mapstructure:"guardian"`
-	Metrics   MetricsConfig             `mapstructure:"metrics"`
-	Logging   LoggingConfig             `mapstructure:"logging"`
+	Server     ServerConfig              `mapstructure:"server"`
+	Proxy      ProxyConfig               `mapstructure:"proxy"`
+	Manager    ManagerConfig             `mapstructure:"manager"`
+	Redis      RedisConfig               `mapstructure:"redis"`
+	Providers  map[string]ProviderConfig `mapstructure:"providers"`
+	Guardian   GuardianConfig            `mapstructure:"guardian"`
+	Metrics    MetricsConfig             `mapstructure:"metrics"`
+	Pricing    PricingConfig            `mapstructure:"pricing"`
+	Breaker    BreakerConfig            `mapstructure:"breaker"`
+	Logging    LoggingConfig             `mapstructure:"logging"`
+}
+
+// PricingConfig controls token-cost computation for the per-identity cost
+// metric and budget-estimate reconciliation.
+type PricingConfig struct {
+	// DefaultRate is the conservative fallback USD cost per 1K tokens when a
+	// model is not present in the built-in price table.
+	DefaultRate float64 `mapstructure:"default_rate"`
+}
+
+// BreakerConfig tunes the per-provider circuit breaker. Values here are used
+// unless a provider overrides them via ProviderConfig.Breaker.
+type BreakerConfig struct {
+	MaxFailures int           `mapstructure:"max_failures"`
+	Cooldown    time.Duration `mapstructure:"cooldown"`
 }
 
 // ServerConfig holds HTTP server settings.
@@ -68,6 +85,8 @@ type ProviderConfig struct {
 	APIKey  string `mapstructure:"api_key"`
 	BaseURL string `mapstructure:"base_url"`
 	Enabled bool   `mapstructure:"enabled"`
+	// Breaker overrides the global circuit-breaker settings for this provider.
+	Breaker BreakerConfig `mapstructure:"breaker"`
 }
 
 // GuardianConfig holds security guardian settings.
@@ -172,6 +191,13 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("metrics.enabled", true)
 	v.SetDefault("metrics.port", 9091)
 	v.SetDefault("metrics.path", "/metrics")
+
+	v.SetDefault("pricing.default_rate", 3.0)
+
+	// Circuit breaker: conservative production defaults. Per-provider overrides
+	// may be supplied via providers.<name>.breaker.
+	v.SetDefault("breaker.max_failures", 5)
+	v.SetDefault("breaker.cooldown", 10*time.Second)
 
 	v.SetDefault("logging.level", "info")
 	v.SetDefault("logging.format", "json")
