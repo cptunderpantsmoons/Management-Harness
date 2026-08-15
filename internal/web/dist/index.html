@@ -3,184 +3,207 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Management Harness</title>
+  <title>Management Harness — Gateway Control</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #0b0f17;
-      --panel: #131a26;
-      --panel-2: #182230;
-      --border: #1f2937;
-      --accent: #4f8cff;
-      --accent-hover: #3a75e6;
-      --text: #e6edf3;
-      --muted: #8b98a9;
-      --success: #22c55e;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --radius: 10px;
-      --shadow: 0 4px 24px rgba(0,0,0,.25);
+      color-scheme: light;
+      --paper: #ECEFF3;
+      --field: #F7F9FB;
+      --ink: #0F1B26;
+      --ink-soft: #4A5862;
+      --blueprint: #2F6DB5;
+      --amber: #C77A1E;
+      --signal: #C0432F;
+      --ok: #2E7D52;
+      --line: #C7D0D8;
+      --grid: rgba(47, 109, 181, .07);
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+      --radius: 4px;
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
     body {
       margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
+      font-family: var(--sans);
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 26px 26px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    a { color: var(--accent); }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    a { color: var(--blueprint); }
+    .mono { font-family: var(--mono); }
+    .eyebrow {
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .14em;
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin: 0 0 10px;
+    }
+    :focus-visible { outline: 2px solid var(--blueprint); outline-offset: 2px; }
 
-    /* Login */
-    .login {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: 24px;
-    }
+    /* ---------- Login (title-block card) ---------- */
+    .login { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
     .login-card {
-      width: 100%;
-      max-width: 420px;
-      background: var(--panel);
-      border: 1px solid var(--border);
+      width: 100%; max-width: 440px;
+      background: var(--field);
+      border: 1.5px solid var(--line);
+      border-top: 3px solid var(--blueprint);
       border-radius: var(--radius);
-      padding: 28px;
-      box-shadow: var(--shadow);
+      padding: 28px 28px 24px;
     }
-    .login-card h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
-    .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .login-card .brand { font-family: var(--mono); font-weight: 700; letter-spacing: .12em; font-size: 18px; text-transform: uppercase; }
+    .login-card .sub { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); margin: 2px 0 20px; }
     .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+    .field label { display: block; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-soft); margin-bottom: 6px; }
     .field input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #0d1320;
-      color: var(--text);
-      font-size: 14px;
+      width: 100%; padding: 11px 12px; font-family: var(--mono); font-size: 14px;
+      border: 1.5px solid var(--line); border-radius: var(--radius);
+      background: var(--paper); color: var(--ink);
     }
+    .field input:focus { border-color: var(--blueprint); }
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; border-radius: var(--radius); border: 1.5px solid transparent;
+      background: var(--blueprint); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer;
+      font-family: var(--sans);
     }
-    .btn:hover { background: var(--accent-hover); }
-    .btn.secondary { background: var(--panel); color: var(--text); border-color: var(--border); }
-    .btn.secondary:hover { background: var(--panel-2); }
+    .btn:hover { background: #275E9C; }
+    .btn.secondary { background: var(--field); color: var(--ink); border-color: var(--line); }
+    .btn.secondary:hover { background: var(--paper); }
     .btn.full { width: 100%; }
+    .note { margin-top: 14px; font-size: 12px; color: var(--ink-soft); }
+    .note code { font-family: var(--mono); background: var(--paper); border: 1px solid var(--line); padding: 1px 5px; border-radius: 3px; }
 
-    /* Layout */
-    .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
-    .sidebar {
-      background: var(--panel);
-      border-right: 1px solid var(--border);
-      padding: 20px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    /* ---------- App shell ---------- */
+    .app { display: grid; grid-template-columns: 268px 1fr; min-height: 100vh; }
+    .rail {
+      background: var(--field); border-right: 1.5px solid var(--line);
+      padding: 20px 16px; display: flex; flex-direction: column; gap: 14px;
     }
-    .brand { font-size: 16px; font-weight: 700; padding: 0 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
-    .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
-    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .rail .brand { font-family: var(--mono); font-weight: 700; letter-spacing: .1em; font-size: 15px; text-transform: uppercase; line-height: 1.2; }
+    .rail .rev { display: inline-block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--blueprint); border: 1px solid var(--blueprint); border-radius: 3px; padding: 1px 6px; margin-top: 6px; }
+    .rail .status { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0; }
+    .rail .status b { color: var(--ink); }
+    .nav { display: flex; flex-direction: column; gap: 2px; }
     .nav button {
-      text-align: left;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--text);
-      padding: 10px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 14px;
+      text-align: left; background: transparent; border: 1.5px solid transparent; border-left: 3px solid transparent;
+      color: var(--ink-soft); padding: 10px 12px; border-radius: var(--radius); cursor: pointer;
+      font-family: var(--mono); font-size: 13px; letter-spacing: .04em; text-transform: uppercase;
     }
-    .nav button:hover { background: var(--panel-2); }
-    .nav button[aria-current="page"] { background: var(--panel-2); border-color: var(--border); color: var(--accent); }
+    .nav button:hover { background: var(--paper); color: var(--ink); }
+    .nav button[aria-current="page"] { background: rgba(47,109,181,.09); border-left-color: var(--blueprint); color: var(--blueprint); }
     .spacer { flex: 1; }
-    .main { padding: 24px; overflow: auto; }
+
+    .main { padding: 26px 30px; overflow: auto; max-width: 1180px; }
     .page { display: none; }
     .page.active { display: block; }
-    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-    .page-header h2 { margin: 0; font-size: 18px; font-weight: 600; }
+    .page-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
+    .page-head h2 { margin: 0; font-family: var(--mono); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 16px; }
 
-    /* Cards */
-    .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
+    /* ---------- Panels ---------- */
+    .panel {
+      background: var(--field); border: 1.5px solid var(--line); border-radius: var(--radius);
+      padding: 18px 20px; margin-bottom: 16px;
     }
-    .card h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
-    .metric { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
-    .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 
-    /* Tables */
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+    /* ---------- Overview: request passage (hero) ---------- */
+    .passage { display: flex; align-items: stretch; margin-top: 4px; }
+    .passage-end {
+      flex: 0 0 auto; display: flex; align-items: center; padding: 16px 18px;
+      border: 1.5px solid var(--line); background: var(--paper);
+      font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft);
+    }
+    .passage-end b { color: var(--ink); margin-left: 6px; }
+    .arrow { display: flex; align-items: center; color: var(--blueprint); font-family: var(--mono); font-size: 22px; padding: 0 4px; }
+    .passage-gate {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 28px;
+      border: 1.5px solid var(--blueprint); border-left: none; border-right: none;
+      background: rgba(47,109,181,.06); padding: 14px 22px;
+    }
+    .gate { font-family: var(--mono); font-weight: 700; letter-spacing: .14em; border: 1.5px solid var(--blueprint); padding: 11px 18px; background: var(--field); }
+    .gate-meta { display: flex; flex-direction: column; gap: 2px; font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
+    .gate-meta b { color: var(--ink); font-size: 16px; }
+    .gate-meta .threat b { color: var(--signal); }
+
+    /* ---------- Readouts ---------- */
+    .readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .readout-cell { padding: 16px 18px; border-right: 1px solid var(--line); }
+    .readout-cell:last-child { border-right: none; }
+    .readout-cell .num { font-family: var(--mono); font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.05; }
+
+    /* ---------- Tables ---------- */
+    .table-wrap { border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--field); overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 12px; text-align: left; white-space: nowrap; }
-    th { background: var(--panel-2); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
-    tr + tr td { border-top: 1px solid var(--border); }
-    tr:hover td { background: rgba(255,255,255,.02); }
-    td { color: var(--text); }
-    .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
+    th, td { padding: 10px 14px; text-align: left; white-space: nowrap; }
+    th { background: var(--paper); color: var(--ink-soft); font-family: var(--mono); font-weight: 600; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; border-bottom: 1.5px solid var(--line); }
+    tbody tr + tr td { border-top: 1px solid var(--line); }
+    tbody tr:hover td { background: rgba(47,109,181,.06); }
+    td .mono { font-size: 12.5px; }
 
-    /* Badges */
-    .badge {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .04em;
-    }
-    .badge.success { background: rgba(34,197,94,.12); color: var(--success); border: 1px solid rgba(34,197,94,.25); }
-    .badge.danger { background: rgba(239,68,68,.12); color: var(--danger); border: 1px solid rgba(239,68,68,.25); }
-    .badge.warning { background: rgba(245,158,11,.12); color: var(--warning); border: 1px solid rgba(245,158,11,.25); }
-    .badge.neutral { background: rgba(139,152,169,.12); color: var(--muted); border: 1px solid rgba(139,152,169,.25); }
+    /* ---------- Badges ---------- */
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 3px; font-family: var(--mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; border: 1px solid transparent; }
+    .badge.success { background: rgba(46,125,82,.12); color: var(--ok); border-color: rgba(46,125,82,.3); }
+    .badge.danger { background: rgba(192,67,47,.12); color: var(--signal); border-color: rgba(192,67,47,.3); }
+    .badge.warn { background: rgba(199,122,30,.14); color: var(--amber); border-color: rgba(199,122,30,.32); }
+    .badge.info { background: rgba(47,109,181,.12); color: var(--blueprint); border-color: rgba(47,109,181,.3); }
+    .badge.neutral { background: rgba(74,88,98,.1); color: var(--ink-soft); border-color: rgba(74,88,98,.25); }
 
-    /* States */
-    .banner {
-      padding: 12px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      margin-bottom: 14px;
-      font-size: 13px;
+    /* ---------- Audit chain (signature) ---------- */
+    .chain { position: relative; padding: 4px 0 0 22px; }
+    .node { position: relative; padding: 0 0 18px 0; }
+    .node::before {
+      content: ""; position: absolute; left: -16px; top: 6px; width: 11px; height: 11px; border-radius: 50%;
+      background: var(--ink-soft); border: 2px solid var(--field); box-shadow: 0 0 0 1.5px var(--ink-soft);
     }
-    .banner.error { border-color: rgba(239,68,68,.4); color: #fca5a5; }
-    .banner.info { border-color: rgba(79,140,255,.35); color: #c7d7ff; }
-    .loading { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
-    .loading::before {
-      content: "";
-      width: 14px; height: 14px;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
+    .node.ok::before { background: var(--ok); box-shadow: 0 0 0 1.5px var(--ok); }
+    .node.blocked::before { background: var(--signal); box-shadow: 0 0 0 1.5px var(--signal); }
+    .node.failure::before { background: var(--amber); box-shadow: 0 0 0 1.5px var(--amber); }
+    .node.genesis::before { background: var(--blueprint); box-shadow: 0 0 0 1.5px var(--blueprint); }
+    .node::after {
+      content: ""; position: absolute; left: -11px; top: 14px; bottom: 0; width: 1.5px; background: var(--line);
     }
+    .node:last-child::after { display: none; }
+    .node-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .node-action { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+    .node-time { font-family: var(--mono); font-size: 11.5px; color: var(--ink-soft); }
+    .node-meta { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
+    .node-link { font-family: var(--mono); font-size: 11px; color: var(--blueprint); margin-top: 3px; opacity: .85; }
+    .node-link::before { content: "↳ prev "; color: var(--ink-soft); }
+
+    /* ---------- States ---------- */
+    .banner { padding: 12px 14px; border-radius: var(--radius); border: 1.5px solid var(--signal); background: rgba(192,67,47,.07); color: var(--signal); margin-bottom: 16px; font-size: 13px; font-family: var(--mono); }
+    .loading { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-soft); font-family: var(--mono); font-size: 12px; padding: 14px; }
+    .loading::before { content: ""; width: 13px; height: 13px; border: 2px solid var(--line); border-top-color: var(--blueprint); border-radius: 50%; animation: spin 1s linear infinite; }
+    .empty { padding: 22px 16px; text-align: center; color: var(--ink-soft); font-size: 13px; border: 1.5px dashed var(--line); border-radius: var(--radius); }
+    .hidden { display: none !important; }
     @keyframes spin { to { transform: rotate(1turn); } }
 
-    .hidden { display: none !important; }
+    /* ---------- Motion: single orchestrated reveal ---------- */
+    .reveal { opacity: 0; transform: translateY(8px); animation: reveal .42s ease forwards; animation-delay: calc(var(--i, 0) * 55ms); }
+    @keyframes reveal { to { opacity: 1; transform: none; } }
 
-    /* Responsive */
-    @media (max-width: 720px) {
+    @media (max-width: 760px) {
       .app { grid-template-columns: 1fr; }
-      .sidebar { border-right: none; border-bottom: 1px solid var(--border); padding: 12px; }
+      .rail { border-right: none; border-bottom: 1.5px solid var(--line); padding: 12px; }
       .nav { flex-direction: row; overflow-x: auto; }
+      .nav button { border-left: none; border-bottom: 3px solid transparent; white-space: nowrap; }
+      .nav button[aria-current="page"] { border-left: none; border-bottom-color: var(--blueprint); }
       .main { padding: 16px; }
+      .passage { flex-direction: column; }
+      .passage-gate { border-left: 1.5px solid var(--blueprint); border-right: 1.5px solid var(--blueprint); border-top: none; border-bottom: none; }
+      .arrow { transform: rotate(90deg); padding: 2px 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { animation: none; opacity: 1; transform: none; }
+      .loading::before { animation: none; }
+      * { transition: none !important; }
     }
   </style>
 </head>
@@ -188,77 +211,105 @@
   <!-- Login -->
   <div id="login-view" class="login">
     <div class="login-card">
-      <h1>Management Harness</h1>
-      <p>Sign in with your admin token or JWT to access the dashboard.</p>
+      <div class="brand">Management Harness</div>
+      <div class="sub">AI Gateway · Control</div>
       <form id="login-form">
         <div class="field">
-          <label for="token">Bearer token</label>
-          <input id="token" type="password" autocomplete="off" placeholder="Paste token here…" required />
+          <label for="token">Operator token</label>
+          <input id="token" type="password" autocomplete="off" placeholder="Bearer token or JWT" required />
         </div>
         <button type="submit" class="btn full">Sign in</button>
       </form>
-      <p style="margin-top:12px;font-size:12px;color:var(--muted)">Token is stored locally in your browser and sent as <code>Authorization: Bearer</code>.</p>
+      <p class="note">Stored in this browser and sent as <code>Authorization: Bearer</code>. No token leaves the page except to the manager.</p>
     </div>
   </div>
 
   <!-- App -->
   <div id="app-view" class="app hidden">
-    <aside class="sidebar">
-      <div class="brand">Harness <small>Admin Console</small></div>
+    <aside class="rail">
+      <div>
+        <div class="brand">Harness</div>
+        <span class="rev">REV · CONTROL</span>
+      </div>
+      <div class="status" id="rail-status">TOKEN <b>unset</b></div>
       <nav class="nav" aria-label="Primary">
         <button data-nav="overview" aria-current="page">Overview</button>
-        <button data-nav="users">Users</button>
+        <button data-nav="users">Operators</button>
         <button data-nav="policies">Policies</button>
-        <button data-nav="audit">Audit Log</button>
+        <button data-nav="audit">Audit Chain</button>
       </nav>
       <div class="spacer"></div>
-      <button id="logout" class="btn secondary full">Logout</button>
+      <button id="logout" class="btn secondary full">Sign out</button>
     </aside>
+
     <main class="main" id="main">
-      <div id="error-banner" class="banner error hidden" role="alert"></div>
+      <div id="error-banner" class="banner hidden" role="alert"></div>
 
       <section id="page-overview" class="page active">
-        <div class="page-header"><h2>Overview</h2></div>
-        <div class="cards" id="overview-cards">
-          <div class="card"><h3>Users</h3><div class="metric" id="m-users">–</div><div class="sub">managed</div></div>
-          <div class="card"><h3>Active Policies</h3><div class="metric" id="m-policies">–</div><div class="sub">enforced</div></div>
-          <div class="card"><h3>Audit Events</h3><div class="metric" id="m-audit">–</div><div class="sub">recorded</div></div>
-          <div class="card"><h3>Providers</h3><div class="metric" id="m-providers">–</div><div class="sub">configured</div></div>
-        </div>
-        <div style="margin-top:18px">
-          <div class="card">
-            <h3>Proxied requests</h3>
-            <div class="metric" id="m-requests">–</div>
-            <div class="sub">since last restart</div>
+        <div class="page-head"><h2>Console</h2></div>
+
+        <div class="panel reveal" style="--i:0">
+          <div class="eyebrow">Request passage · live counts</div>
+          <div class="passage">
+            <div class="passage-end">Clients</div>
+            <div class="arrow">→</div>
+            <div class="passage-gate">
+              <div class="gate">GATEWAY</div>
+              <div class="gate-meta">
+                <span><b id="m-requests">–</b> proxied</span>
+                <span class="threat"><b id="m-threats">–</b> blocked</span>
+              </div>
+            </div>
+            <div class="arrow">→</div>
+            <div class="passage-end">Providers<b id="m-providers-mini">–</b></div>
           </div>
+        </div>
+
+        <div class="readouts reveal" style="--i:1">
+          <div class="readout-cell"><div class="eyebrow">Operators</div><div class="num" id="m-users">–</div></div>
+          <div class="readout-cell"><div class="eyebrow">Active policies</div><div class="num" id="m-policies">–</div></div>
+          <div class="readout-cell"><div class="eyebrow">Audit records</div><div class="num" id="m-audit">–</div></div>
+          <div class="readout-cell"><div class="eyebrow">Providers</div><div class="num" id="m-providers">–</div></div>
         </div>
       </section>
 
       <section id="page-users" class="page">
-        <div class="page-header"><h2>Users</h2></div>
-        <div class="field" style="max-width:320px">
-          <label for="user-search">Search</label>
-          <input id="user-search" type="search" placeholder="name or email…" />
+        <div class="page-head"><h2>Operators</h2></div>
+        <div class="field" style="max-width:340px">
+          <label for="user-search">Filter</label>
+          <input id="user-search" type="search" placeholder="name, email or id…" />
         </div>
-        <div class="table-wrap"><div id="users-loading" class="loading hidden">Loading…</div>
-          <table id="users-table" class="hidden"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Roles</th><th>Admin</th><th>Created</th></tr></thead><tbody></tbody></table>
-          <div id="users-empty" class="empty hidden">No users found.</div>
+        <div class="table-wrap">
+          <div id="users-loading" class="loading hidden">Loading operators…</div>
+          <table id="users-table" class="hidden">
+            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Roles</th><th>Admin</th><th>Created</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div id="users-empty" class="empty hidden">No operators yet. Add the first one to start tracking access.</div>
         </div>
       </section>
 
       <section id="page-policies" class="page">
-        <div class="page-header"><h2>Policies</h2></div>
-        <div class="table-wrap"><div id="policies-loading" class="loading hidden">Loading…</div>
-          <table id="policies-table" class="hidden"><thead><tr><th>Name</th><th>Version</th><th>Status</th><th>Rules</th><th>Description</th><th>Updated</th></tr></thead><tbody></tbody></table>
-          <div id="policies-empty" class="empty hidden">No policies found.</div>
+        <div class="page-head"><h2>Policies</h2></div>
+        <div class="table-wrap">
+          <div id="policies-loading" class="loading hidden">Loading policies…</div>
+          <table id="policies-table" class="hidden">
+            <thead><tr><th>Name</th><th>Version</th><th>State</th><th>Rules</th><th>Description</th><th>Updated</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div id="policies-empty" class="empty hidden">No policies loaded. Requests fall through to the default provider until one is active.</div>
         </div>
       </section>
 
       <section id="page-audit" class="page">
-        <div class="page-header"><h2>Audit Log</h2><span class="badge neutral" id="audit-count">0 events</span></div>
-        <div class="table-wrap"><div id="audit-loading" class="loading hidden">Loading…</div>
-          <table id="audit-table" class="hidden"><thead><tr><th>Time</th><th>Action</th><th>Outcome</th><th>User</th><th>Resource</th></tr></thead><tbody></tbody></table>
-          <div id="audit-empty" class="empty hidden">No audit events.</div>
+        <div class="page-head">
+          <h2>Audit Chain</h2>
+          <span class="badge neutral" id="audit-integrity">verifying…</span>
+        </div>
+        <div class="panel reveal" style="--i:0">
+          <div class="eyebrow">Immutable, hash-chained record · newest first</div>
+          <div id="audit-chain" class="chain"></div>
+          <div id="audit-empty" class="empty hidden">No events yet. The chain begins with the first request, anchored to genesis block <span class="mono">harness-genesis-v1</span>.</div>
         </div>
       </section>
     </main>
@@ -267,25 +318,26 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const qs = (sel) => document.querySelector(sel);
+    const qsa = (sel) => document.querySelectorAll(sel);
 
     let token = localStorage.getItem('mh_token') || '';
     let currentPage = 'overview';
-    let controllers = {};
 
     function setError(msg) {
       const el = $('error-banner');
       el.textContent = msg || '';
       el.classList.toggle('hidden', !msg);
     }
+    function esc(s) {
+      if (s == null) return '';
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function shortHash(h) { return !h ? '' : (h.length > 10 ? h.slice(0, 6) + '…' + h.slice(-4) : h); }
 
     async function api(path, opts = {}) {
       const res = await fetch('/api/v1' + path, {
         ...opts,
-        headers: {
-          Authorization: 'Bearer ' + token,
-          'Content-Type': 'application/json',
-          ...(opts.headers || {})
-        }
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(opts.headers || {}) }
       });
       if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
       const ct = res.headers.get('content-type') || '';
@@ -293,20 +345,8 @@
         const body = ct.includes('application/json') ? (await res.json()).error : await res.text();
         throw new Error(body || res.statusText);
       }
-      if (ct.includes('application/json')) return res.json();
-      return res.text();
+      return ct.includes('application/json') ? res.json() : res.text();
     }
-
-    function showPage(name) {
-      currentPage = name;
-      document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + name));
-      qsAll('.nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.nav === name ? 'page' : 'false'));
-      if (controllers[name] && controllers[name].abort) controllers[name].abort();
-      setError('');
-      loadPage(name);
-    }
-
-    function qsAll(sel) { return document.querySelectorAll(sel); }
 
     async function loadPage(name) {
       if (name === 'overview') await loadOverview();
@@ -315,140 +355,128 @@
       else if (name === 'audit') await loadAudit();
     }
 
+    function showPage(name) {
+      currentPage = name;
+      qsa('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + name));
+      qsa('.nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.nav === name ? 'page' : 'false'));
+      setError('');
+      loadPage(name);
+    }
+
     async function loadOverview() {
       try {
-        const data = await api('/overview');
-        $('m-users').textContent = String(data.users_count ?? '–');
-        $('m-policies').textContent = String(data.active_policies ?? '–');
-        $('m-audit').textContent = String(data.audit_events_count ?? '–');
-        $('m-providers').textContent = String((data.providers || []).length);
-        $('m-requests').textContent = String(data.requests ?? '–');
-      } catch (e) {
-        setError('Failed to load overview: ' + e.message);
-      }
+        const d = await api('/overview');
+        $('m-users').textContent = String(d.users_count ?? '–');
+        $('m-policies').textContent = String(d.active_policies ?? '–');
+        $('m-audit').textContent = String(d.audit_events_count ?? '–');
+        $('m-providers').textContent = String((d.providers || []).length);
+        $('m-providers-mini').textContent = (d.providers || []).length;
+        $('m-requests').textContent = String(d.requests ?? '–');
+        $('m-threats').textContent = String(d.threats_blocked ?? '–');
+      } catch (e) { setError("Can't load console — " + e.message); }
     }
 
     async function loadUsers() {
-      const loading = $('users-loading');
-      const table = $('users-table');
-      const empty = $('users-empty');
+      const loading = $('users-loading'), table = $('users-table'), empty = $('users-empty');
       const q = ($('user-search').value || '').toLowerCase();
       loading.classList.remove('hidden'); table.classList.add('hidden'); empty.classList.add('hidden');
       try {
-        const data = await api('/users');
-        const list = (data.users || []).filter(u =>
+        const list = (await api('/users')).users || [];
+        const filtered = list.filter(u =>
           (u.email || '').toLowerCase().includes(q) ||
           (u.name || '').toLowerCase().includes(q) ||
-          (u.id || '').toLowerCase().includes(q)
-        );
-        const tbody = table.querySelector('tbody');
-        tbody.innerHTML = '';
-        if (!list.length) { loading.classList.add('hidden'); empty.classList.remove('hidden'); return; }
-        for (const u of list) {
+          (u.id || '').toLowerCase().includes(q));
+        const tb = table.querySelector('tbody'); tb.innerHTML = '';
+        if (!filtered.length) { loading.classList.add('hidden'); empty.classList.remove('hidden'); return; }
+        for (const u of filtered) {
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc((u.roles || []).join(', '))}</td><td>${u.is_admin ? 'Yes' : 'No'}</td><td>${esc(u.created_at || '')}</td>`;
-          tbody.appendChild(tr);
+          tr.innerHTML = `<td><span class="mono">${esc(u.id)}</span></td><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc((u.roles || []).join(', '))}</td><td>${u.is_admin ? 'Yes' : 'No'}</td><td><span class="mono">${esc(u.created_at || '')}</span></td>`;
+          tb.appendChild(tr);
         }
         loading.classList.add('hidden'); table.classList.remove('hidden');
-      } catch (e) {
-        loading.classList.add('hidden');
-        setError('Failed to load users: ' + e.message);
-      }
+      } catch (e) { loading.classList.add('hidden'); setError("Can't load operators — " + e.message); }
     }
 
     async function loadPolicies() {
-      const loading = $('policies-loading');
-      const table = $('policies-table');
-      const empty = $('policies-empty');
+      const loading = $('policies-loading'), table = $('policies-table'), empty = $('policies-empty');
       loading.classList.remove('hidden'); table.classList.add('hidden'); empty.classList.add('hidden');
       try {
-        const data = await api('/policies');
-        const list = data.policies || [];
-        const tbody = table.querySelector('tbody');
-        tbody.innerHTML = '';
+        const list = (await api('/policies')).policies || [];
+        const tb = table.querySelector('tbody'); tb.innerHTML = '';
         if (!list.length) { loading.classList.add('hidden'); empty.classList.remove('hidden'); return; }
         for (const p of list) {
-          const badge = p.active
-            ? '<span class="badge success">Active</span>'
-            : '<span class="badge neutral">Inactive</span>';
+          const badge = p.active ? '<span class="badge success">Active</span>' : '<span class="badge neutral">Inactive</span>';
           const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${esc(p.name)}</td><td>${esc(p.version)}</td><td>${badge}</td><td>${(p.rules || []).length}</td><td>${esc((p.description || '').slice(0, 120))}</td><td>${esc(p.updated_at ? new Date(p.updated_at).toLocaleString() : '')}</td>`;
-          tbody.appendChild(tr);
+          tr.innerHTML = `<td>${esc(p.name)}</td><td><span class="mono">${esc(p.version)}</span></td><td>${badge}</td><td>${esc((p.rules || []).length)}</td><td>${esc((p.description || '').slice(0, 120))}</td><td><span class="mono">${esc(p.updated_at ? new Date(p.updated_at).toLocaleString() : '')}</span></td>`;
+          tb.appendChild(tr);
         }
         loading.classList.add('hidden'); table.classList.remove('hidden');
-      } catch (e) {
-        loading.classList.add('hidden');
-        setError('Failed to load policies: ' + e.message);
-      }
+      } catch (e) { loading.classList.add('hidden'); setError("Can't load policies — " + e.message); }
     }
 
     async function loadAudit() {
-      const loading = $('audit-loading');
-      const table = $('audit-table');
-      const empty = $('audit-empty');
-      loading.classList.remove('hidden'); table.classList.add('hidden'); empty.classList.add('hidden');
+      const chain = $('audit-chain'), empty = $('audit-empty'), integrity = $('audit-integrity');
+      integrity.textContent = 'verifying…'; integrity.className = 'badge neutral';
       try {
-        const data = await api('/audit/events');
+        const [data, verify] = await Promise.all([api('/audit/events'), api('/audit/verify')]);
         const list = data.events || [];
-        $('audit-count').textContent = list.length + ' event' + (list.length === 1 ? '' : 's');
-        const tbody = table.querySelector('tbody');
-        tbody.innerHTML = '';
-        if (!list.length) { loading.classList.add('hidden'); empty.classList.remove('hidden'); return; }
-        for (const e of list) {
-          const outcome = esc(e.outcome || '');
-          const badge = outcome === 'blocked'
-            ? '<span class="badge danger">Blocked</span>'
-            : outcome === 'failure'
-              ? '<span class="badge warning">Failure</span>'
-              : outcome === 'success'
-                ? '<span class="badge success">Success</span>'
-                : '<span class="badge neutral">' + esc(outcome) + '</span>';
-          const tr = document.createElement('tr');
-          tr.innerHTML = `<td>${esc(e.timestamp ? new Date(e.timestamp).toLocaleString() : '')}</td><td>${esc(e.action)}</td><td>${badge}</td><td>${esc(e.user_id || '')}</td><td>${esc(e.resource || '')}</td>`;
-          tbody.appendChild(tr);
+        chain.innerHTML = '';
+        if (list.length) {
+          empty.classList.add('hidden');
+          for (const e of list) {
+            const outcome = (e.outcome || '').toLowerCase();
+            const cls = outcome === 'blocked' ? 'blocked' : outcome === 'failure' ? 'failure' : outcome === 'success' ? 'ok' : '';
+            const node = document.createElement('div');
+            node.className = 'node ' + cls;
+            node.innerHTML =
+              `<div class="node-row"><span class="node-action">${esc(e.action)}</span>` +
+              `<span class="badge ${outcome === 'blocked' ? 'danger' : outcome === 'failure' ? 'warn' : outcome === 'success' ? 'success' : 'neutral'}">${esc(e.outcome || '—')}</span>` +
+              `<span class="node-time">${esc(e.timestamp ? new Date(e.timestamp).toLocaleString() : '')}</span>` +
+              `<span class="node-meta">${esc(e.user_id || 'anon')} · ${esc(e.resource || '')}</span></div>` +
+              (e.previous_hash ? `<div class="node-link">${esc(shortHash(e.previous_hash))}</div>` : '');
+            chain.appendChild(node);
+          }
+        } else {
+          empty.classList.remove('hidden');
         }
-        loading.classList.add('hidden'); table.classList.remove('hidden');
+        // Genesis anchor
+        const g = document.createElement('div');
+        g.className = 'node genesis';
+        g.innerHTML = `<div class="node-row"><span class="node-action">GENESIS</span><span class="node-meta">harness-genesis-v1</span></div>`;
+        chain.appendChild(g);
+
+        const intact = verify && verify.verified === true;
+        integrity.textContent = intact ? 'CHAIN INTACT' : 'CHAIN BROKEN';
+        integrity.className = 'badge ' + (intact ? 'success' : 'danger');
       } catch (e) {
-        loading.classList.add('hidden');
-        setError('Failed to load audit events: ' + e.message);
+        integrity.textContent = 'VERIFY FAILED'; integrity.className = 'badge danger';
+        setError("Can't load audit chain — " + e.message);
       }
     }
 
-    function esc(s) {
-      if (s == null) return '';
-      return String(s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
     function logout() {
-      token = '';
-      localStorage.removeItem('mh_token');
-      $('login-view').classList.remove('hidden');
-      $('app-view').classList.add('hidden');
-      $('token').value = '';
+      token = ''; localStorage.removeItem('mh_token');
+      $('login-view').classList.remove('hidden'); $('app-view').classList.add('hidden');
+      $('token').value = ''; $('rail-status').innerHTML = 'TOKEN <b>unset</b>';
     }
-
     function enter() {
       const raw = ($('token').value || '').trim();
       if (!raw) return;
       token = raw.replace(/^Bearer\s+/i, '');
       localStorage.setItem('mh_token', token);
-      $('login-view').classList.add('hidden');
-      $('app-view').classList.remove('hidden');
+      $('login-view').classList.add('hidden'); $('app-view').classList.remove('hidden');
+      $('rail-status').innerHTML = 'TOKEN <b>set</b>';
       showPage('overview');
     }
 
     $('login-form').addEventListener('submit', (e) => { e.preventDefault(); enter(); });
     $('logout').addEventListener('click', logout);
-    qsAll('.nav button').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.nav)));
+    qsa('.nav button').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.nav)));
     $('user-search').addEventListener('input', () => { if (currentPage === 'users') loadUsers(); });
 
     if (token) {
-      $('login-view').classList.add('hidden');
-      $('app-view').classList.remove('hidden');
+      $('login-view').classList.add('hidden'); $('app-view').classList.remove('hidden');
+      $('rail-status').innerHTML = 'TOKEN <b>set</b>';
       showPage('overview');
     }
   </script>

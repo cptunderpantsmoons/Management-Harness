@@ -20,3 +20,6 @@ dist-build/
 # Go test cache output
 *.test
 coverage.out
+
+# Playwright MCP browser artifacts
+.playwright-mcp/
