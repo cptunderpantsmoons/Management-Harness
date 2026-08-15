@@ -5,73 +5,452 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Management Harness</title>
   <style>
-    :root { color-scheme: dark; --bg:#0b0f17; --panel:#131a26; --accent:#4f8cff; --text:#e6edf3; --muted:#8b98a9; }
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #182230;
+      --border: #1f2937;
+      --accent: #4f8cff;
+      --accent-hover: #3a75e6;
+      --text: #e6edf3;
+      --muted: #8b98a9;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --radius: 10px;
+      --shadow: 0 4px 24px rgba(0,0,0,.25);
+    }
     * { box-sizing: border-box; }
-    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
-    header { padding:16px 24px; border-bottom:1px solid #1f2937; display:flex; align-items:center; gap:12px; }
-    header h1 { font-size:18px; margin:0; font-weight:600; }
-    .badge { background:var(--accent); color:#fff; font-size:11px; padding:2px 8px; border-radius:999px; }
-    main { padding:24px; display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
-    .card { background:var(--panel); border:1px solid #1f2937; border-radius:12px; padding:18px; }
-    .card h2 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-    .metric { font-size:28px; font-weight:700; }
-    .sub { color:var(--muted); font-size:12px; margin-top:4px; }
-    nav { display:flex; gap:8px; padding:0 24px 16px; flex-wrap:wrap; }
-    nav button { background:var(--panel); border:1px solid #1f2937; color:var(--text); padding:8px 14px; border-radius:8px; cursor:pointer; }
-    nav button:hover { border-color:var(--accent); }
-    #content { padding:0 24px 32px; }
-    pre { background:#0d1320; border:1px solid #1f2937; border-radius:10px; padding:14px; overflow:auto; max-height:420px; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Login */
+    .login {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+    .login-card h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+    .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d1320;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn.secondary { background: var(--panel); color: var(--text); border-color: var(--border); }
+    .btn.secondary:hover { background: var(--panel-2); }
+    .btn.full { width: 100%; }
+
+    /* Layout */
+    .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .brand { font-size: 16px; font-weight: 700; padding: 0 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav button {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .nav button:hover { background: var(--panel-2); }
+    .nav button[aria-current="page"] { background: var(--panel-2); border-color: var(--border); color: var(--accent); }
+    .spacer { flex: 1; }
+    .main { padding: 24px; overflow: auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .page-header h2 { margin: 0; font-size: 18px; font-weight: 600; }
+
+    /* Cards */
+    .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+    .metric { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; text-align: left; white-space: nowrap; }
+    th { background: var(--panel-2); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    tr + tr td { border-top: 1px solid var(--border); }
+    tr:hover td { background: rgba(255,255,255,.02); }
+    td { color: var(--text); }
+    .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .badge.success { background: rgba(34,197,94,.12); color: var(--success); border: 1px solid rgba(34,197,94,.25); }
+    .badge.danger { background: rgba(239,68,68,.12); color: var(--danger); border: 1px solid rgba(239,68,68,.25); }
+    .badge.warning { background: rgba(245,158,11,.12); color: var(--warning); border: 1px solid rgba(245,158,11,.25); }
+    .badge.neutral { background: rgba(139,152,169,.12); color: var(--muted); border: 1px solid rgba(139,152,169,.25); }
+
+    /* States */
+    .banner {
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .banner.error { border-color: rgba(239,68,68,.4); color: #fca5a5; }
+    .banner.info { border-color: rgba(79,140,255,.35); color: #c7d7ff; }
+    .loading { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+    .loading::before {
+      content: "";
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(1turn); } }
+
+    .hidden { display: none !important; }
+
+    /* Responsive */
+    @media (max-width: 720px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); padding: 12px; }
+      .nav { flex-direction: row; overflow-x: auto; }
+      .main { padding: 16px; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Management Harness</h1>
-    <span class="badge">v0.1.0</span>
-  </header>
-  <nav>
-    <button data-view="overview">Overview</button>
-    <button data-view="users">Users</button>
-    <button data-view="policies">Policies</button>
-    <button data-view="audit">Audit Log</button>
-  </nav>
-  <main id="cards">
-    <div class="card"><h2>Requests</h2><div class="metric" id="m-requests">–</div><div class="sub">proxied</div></div>
-    <div class="card"><h2>Est. Spend</h2><div class="metric" id="m-spend">$–</div><div class="sub">this period</div></div>
-    <div class="card"><h2>Threats</h2><div class="metric" id="m-threats">–</div><div class="sub">blocked</div></div>
-    <div class="card"><h2>Providers</h2><div class="metric" id="m-providers">–</div><div class="sub">online</div></div>
-  </main>
-  <div id="content"></div>
+  <!-- Login -->
+  <div id="login-view" class="login">
+    <div class="login-card">
+      <h1>Management Harness</h1>
+      <p>Sign in with your admin token or JWT to access the dashboard.</p>
+      <form id="login-form">
+        <div class="field">
+          <label for="token">Bearer token</label>
+          <input id="token" type="password" autocomplete="off" placeholder="Paste token here…" required />
+        </div>
+        <button type="submit" class="btn full">Sign in</button>
+      </form>
+      <p style="margin-top:12px;font-size:12px;color:var(--muted)">Token is stored locally in your browser and sent as <code>Authorization: Bearer</code>.</p>
+    </div>
+  </div>
+
+  <!-- App -->
+  <div id="app-view" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand">Harness <small>Admin Console</small></div>
+      <nav class="nav" aria-label="Primary">
+        <button data-nav="overview" aria-current="page">Overview</button>
+        <button data-nav="users">Users</button>
+        <button data-nav="policies">Policies</button>
+        <button data-nav="audit">Audit Log</button>
+      </nav>
+      <div class="spacer"></div>
+      <button id="logout" class="btn secondary full">Logout</button>
+    </aside>
+    <main class="main" id="main">
+      <div id="error-banner" class="banner error hidden" role="alert"></div>
+
+      <section id="page-overview" class="page active">
+        <div class="page-header"><h2>Overview</h2></div>
+        <div class="cards" id="overview-cards">
+          <div class="card"><h3>Users</h3><div class="metric" id="m-users">–</div><div class="sub">managed</div></div>
+          <div class="card"><h3>Active Policies</h3><div class="metric" id="m-policies">–</div><div class="sub">enforced</div></div>
+          <div class="card"><h3>Audit Events</h3><div class="metric" id="m-audit">–</div><div class="sub">recorded</div></div>
+          <div class="card"><h3>Providers</h3><div class="metric" id="m-providers">–</div><div class="sub">configured</div></div>
+        </div>
+        <div style="margin-top:18px">
+          <div class="card">
+            <h3>Proxied requests</h3>
+            <div class="metric" id="m-requests">–</div>
+            <div class="sub">since last restart</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-users" class="page">
+        <div class="page-header"><h2>Users</h2></div>
+        <div class="field" style="max-width:320px">
+          <label for="user-search">Search</label>
+          <input id="user-search" type="search" placeholder="name or email…" />
+        </div>
+        <div class="table-wrap"><div id="users-loading" class="loading hidden">Loading…</div>
+          <table id="users-table" class="hidden"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Roles</th><th>Admin</th><th>Created</th></tr></thead><tbody></tbody></table>
+          <div id="users-empty" class="empty hidden">No users found.</div>
+        </div>
+      </section>
+
+      <section id="page-policies" class="page">
+        <div class="page-header"><h2>Policies</h2></div>
+        <div class="table-wrap"><div id="policies-loading" class="loading hidden">Loading…</div>
+          <table id="policies-table" class="hidden"><thead><tr><th>Name</th><th>Version</th><th>Status</th><th>Rules</th><th>Description</th><th>Updated</th></tr></thead><tbody></tbody></table>
+          <div id="policies-empty" class="empty hidden">No policies found.</div>
+        </div>
+      </section>
+
+      <section id="page-audit" class="page">
+        <div class="page-header"><h2>Audit Log</h2><span class="badge neutral" id="audit-count">0 events</span></div>
+        <div class="table-wrap"><div id="audit-loading" class="loading hidden">Loading…</div>
+          <table id="audit-table" class="hidden"><thead><tr><th>Time</th><th>Action</th><th>Outcome</th><th>User</th><th>Resource</th></tr></thead><tbody></tbody></table>
+          <div id="audit-empty" class="empty hidden">No audit events.</div>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <script>
-    const token = new URLSearchParams(location.search).get('token') || localStorage.getItem('mh_token') || '';
-    const auth = token ? { headers: { Authorization: 'Bearer ' + token } } : {};
+    const $ = (id) => document.getElementById(id);
+    const qs = (sel) => document.querySelector(sel);
 
-    async function load(view) {
-      const el = document.getElementById('content');
-      try {
-        if (view === 'overview') {
-          el.innerHTML = '<pre>Management Harness is operational. Use the API at /api/v1 with a bearer token.</pre>';
-        } else if (view === 'users') {
-          const r = await fetch('/api/v1/users', auth); const j = await r.json();
-          el.innerHTML = '<pre>' + JSON.stringify(j, null, 2) + '</pre>';
-        } else if (view === 'policies') {
-          const r = await fetch('/api/v1/policies', auth); const j = await r.json();
-          el.innerHTML = '<pre>' + JSON.stringify(j, null, 2) + '</pre>';
-        } else if (view === 'audit') {
-          const r = await fetch('/api/v1/audit/events', auth); const j = await r.json();
-          el.innerHTML = '<pre>' + JSON.stringify(j, null, 2) + '</pre>';
+    let token = localStorage.getItem('mh_token') || '';
+    let currentPage = 'overview';
+    let controllers = {};
+
+    function setError(msg) {
+      const el = $('error-banner');
+      el.textContent = msg || '';
+      el.classList.toggle('hidden', !msg);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch('/api/v1' + path, {
+        ...opts,
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          ...(opts.headers || {})
         }
+      });
+      if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
+      const ct = res.headers.get('content-type') || '';
+      if (!res.ok) {
+        const body = ct.includes('application/json') ? (await res.json()).error : await res.text();
+        throw new Error(body || res.statusText);
+      }
+      if (ct.includes('application/json')) return res.json();
+      return res.text();
+    }
+
+    function showPage(name) {
+      currentPage = name;
+      document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + name));
+      qsAll('.nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.nav === name ? 'page' : 'false'));
+      if (controllers[name] && controllers[name].abort) controllers[name].abort();
+      setError('');
+      loadPage(name);
+    }
+
+    function qsAll(sel) { return document.querySelectorAll(sel); }
+
+    async function loadPage(name) {
+      if (name === 'overview') await loadOverview();
+      else if (name === 'users') await loadUsers();
+      else if (name === 'policies') await loadPolicies();
+      else if (name === 'audit') await loadAudit();
+    }
+
+    async function loadOverview() {
+      try {
+        const data = await api('/overview');
+        $('m-users').textContent = String(data.users_count ?? '–');
+        $('m-policies').textContent = String(data.active_policies ?? '–');
+        $('m-audit').textContent = String(data.audit_events_count ?? '–');
+        $('m-providers').textContent = String((data.providers || []).length);
+        $('m-requests').textContent = String(data.requests ?? '–');
       } catch (e) {
-        el.innerHTML = '<pre>Error: ' + e.message + '</pre>';
+        setError('Failed to load overview: ' + e.message);
       }
     }
 
-    document.querySelectorAll('nav button').forEach(b => {
-      b.addEventListener('click', () => load(b.dataset.view));
-    });
+    async function loadUsers() {
+      const loading = $('users-loading');
+      const table = $('users-table');
+      const empty = $('users-empty');
+      const q = ($('user-search').value || '').toLowerCase();
+      loading.classList.remove('hidden'); table.classList.add('hidden'); empty.classList.add('hidden');
+      try {
+        const data = await api('/users');
+        const list = (data.users || []).filter(u =>
+          (u.email || '').toLowerCase().includes(q) ||
+          (u.name || '').toLowerCase().includes(q) ||
+          (u.id || '').toLowerCase().includes(q)
+        );
+        const tbody = table.querySelector('tbody');
+        tbody.innerHTML = '';
+        if (!list.length) { loading.classList.add('hidden'); empty.classList.remove('hidden'); return; }
+        for (const u of list) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc((u.roles || []).join(', '))}</td><td>${u.is_admin ? 'Yes' : 'No'}</td><td>${esc(u.created_at || '')}</td>`;
+          tbody.appendChild(tr);
+        }
+        loading.classList.add('hidden'); table.classList.remove('hidden');
+      } catch (e) {
+        loading.classList.add('hidden');
+        setError('Failed to load users: ' + e.message);
+      }
+    }
 
-    document.getElementById('m-providers').textContent = 'n/a';
-    load('overview');
+    async function loadPolicies() {
+      const loading = $('policies-loading');
+      const table = $('policies-table');
+      const empty = $('policies-empty');
+      loading.classList.remove('hidden'); table.classList.add('hidden'); empty.classList.add('hidden');
+      try {
+        const data = await api('/policies');
+        const list = data.policies || [];
+        const tbody = table.querySelector('tbody');
+        tbody.innerHTML = '';
+        if (!list.length) { loading.classList.add('hidden'); empty.classList.remove('hidden'); return; }
+        for (const p of list) {
+          const badge = p.active
+            ? '<span class="badge success">Active</span>'
+            : '<span class="badge neutral">Inactive</span>';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${esc(p.name)}</td><td>${esc(p.version)}</td><td>${badge}</td><td>${(p.rules || []).length}</td><td>${esc((p.description || '').slice(0, 120))}</td><td>${esc(p.updated_at ? new Date(p.updated_at).toLocaleString() : '')}</td>`;
+          tbody.appendChild(tr);
+        }
+        loading.classList.add('hidden'); table.classList.remove('hidden');
+      } catch (e) {
+        loading.classList.add('hidden');
+        setError('Failed to load policies: ' + e.message);
+      }
+    }
+
+    async function loadAudit() {
+      const loading = $('audit-loading');
+      const table = $('audit-table');
+      const empty = $('audit-empty');
+      loading.classList.remove('hidden'); table.classList.add('hidden'); empty.classList.add('hidden');
+      try {
+        const data = await api('/audit/events');
+        const list = data.events || [];
+        $('audit-count').textContent = list.length + ' event' + (list.length === 1 ? '' : 's');
+        const tbody = table.querySelector('tbody');
+        tbody.innerHTML = '';
+        if (!list.length) { loading.classList.add('hidden'); empty.classList.remove('hidden'); return; }
+        for (const e of list) {
+          const outcome = esc(e.outcome || '');
+          const badge = outcome === 'blocked'
+            ? '<span class="badge danger">Blocked</span>'
+            : outcome === 'failure'
+              ? '<span class="badge warning">Failure</span>'
+              : outcome === 'success'
+                ? '<span class="badge success">Success</span>'
+                : '<span class="badge neutral">' + esc(outcome) + '</span>';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${esc(e.timestamp ? new Date(e.timestamp).toLocaleString() : '')}</td><td>${esc(e.action)}</td><td>${badge}</td><td>${esc(e.user_id || '')}</td><td>${esc(e.resource || '')}</td>`;
+          tbody.appendChild(tr);
+        }
+        loading.classList.add('hidden'); table.classList.remove('hidden');
+      } catch (e) {
+        loading.classList.add('hidden');
+        setError('Failed to load audit events: ' + e.message);
+      }
+    }
+
+    function esc(s) {
+      if (s == null) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('mh_token');
+      $('login-view').classList.remove('hidden');
+      $('app-view').classList.add('hidden');
+      $('token').value = '';
+    }
+
+    function enter() {
+      const raw = ($('token').value || '').trim();
+      if (!raw) return;
+      token = raw.replace(/^Bearer\s+/i, '');
+      localStorage.setItem('mh_token', token);
+      $('login-view').classList.add('hidden');
+      $('app-view').classList.remove('hidden');
+      showPage('overview');
+    }
+
+    $('login-form').addEventListener('submit', (e) => { e.preventDefault(); enter(); });
+    $('logout').addEventListener('click', logout);
+    qsAll('.nav button').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.nav)));
+    $('user-search').addEventListener('input', () => { if (currentPage === 'users') loadUsers(); });
+
+    if (token) {
+      $('login-view').classList.add('hidden');
+      $('app-view').classList.remove('hidden');
+      showPage('overview');
+    }
   </script>
 </body>
 </html>

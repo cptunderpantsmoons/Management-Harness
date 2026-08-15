@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+	"sort"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/cors"
@@ -84,6 +86,7 @@ func (s *Server) setupRoutes() *chi.Mux {
 		r.Get("/policies", s.handleListPolicies)
 		r.Get("/audit/events", s.handleListAuditEvents)
 		r.Get("/audit/verify", s.handleVerifyAudit)
+		r.Get("/overview", s.handleOverview)
 
 		// Mutating endpoints: admin only.
 		r.With(adminMw).Post("/users", s.handleCreateUser)
@@ -100,6 +103,46 @@ func (s *Server) setupRoutes() *chi.Mux {
 
 	r.NotFound(web.Handler().ServeHTTP)
 	return r
+}
+
+func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	users, _ := s.users.List(ctx)
+	policies := s.policies.list()
+	events := s.auditSink.Events()
+
+	activePolicies := 0
+	for _, p := range policies {
+		if p.Active {
+			activePolicies++
+		}
+	}
+
+	providerNames := make([]string, 0, len(s.deps.Providers))
+	for name := range s.deps.Providers {
+		providerNames = append(providerNames, name)
+	}
+	sort.Strings(providerNames)
+
+	requests := 0
+	threatsBlocked := 0
+	for _, e := range events {
+		if e.Action == "proxy.request" {
+			requests++
+		}
+		if e.Outcome == "blocked" || strings.HasPrefix(e.Action, "guardian.") {
+			threatsBlocked++
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"requests":            requests,
+		"threats_blocked":     threatsBlocked,
+		"users_count":         len(users),
+		"active_policies":     activePolicies,
+		"providers":           providerNames,
+		"audit_events_count":  len(events),
+	})
 }
 
 // handleReady verifies the manager's dependencies are reachable. It uses a
